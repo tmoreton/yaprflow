@@ -44,6 +44,21 @@ test('download metadata and links are available without scripts or a demo key', 
   assert.equal(typeof settings.voiceDemoAvailable, 'boolean');
 });
 
+test('the homepage and app license link to the public repository and its source license', async () => {
+  const repo = 'https://github.com/tmoreton/yaprflow';
+  const html = renderHome(await read('index.html'));
+  const actions = html.split('<div class="hero-actions">')[1].split('</div>')[0];
+  assert.ok(actions.includes(`href="${repo}"`));
+  assert.match(actions, /src="\/assets\/brand\/github-mark\.svg"[\s\S]*View source on GitHub/);
+  assert.match(await read('assets/brand/github-mark.svg'), /<svg /);
+  assert.ok(html.split('<footer')[1].includes(`href="${repo}"`));
+  for (const page of [html, await read('policies/index.html')]) {
+    assert.ok(page.includes(`href="${repo}"`));
+    assert.ok(page.includes(`href="${repo}/blob/main/LICENSE"`));
+    assert.match(page, /PolyForm Noncommercial/);
+  }
+});
+
 test('old receipt and recovery links lose all private references before loading a page', async () => {
   const routes = JSON.parse(await read('vercel.json')).rewrites;
   for (const path of ['/api/complete', '/api/redeem', '/confirmation.html']) {
