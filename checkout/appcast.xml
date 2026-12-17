@@ -9,6 +9,27 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         <description>Signed updates for Yaprflow for Mac.</description>
         <language>en</language>
         <item>
+            <title>5.2.24</title>
+            <pubDate>Thu, 17 Dec 2026 15:09:12 +0000</pubDate>
+            <link>https://yaprflow.com/</link>
+            <sparkle:version>37</sparkle:version>
+            <sparkle:shortVersionString>5.2.24</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[# Yaprflow 5.2.24
+
+Yaprflow for Mac is free to download and use. If you already have the app,
+keep using it as usual. Your history and settings stay on your Mac.
+
+- See your dictation shortcut on the welcome screen.
+- Finish setup with microphone access alone. You can enable Mac audio for
+  Meeting Notes separately.
+- Navigate setup with the keyboard and hear permission status with VoiceOver.
+
+Dictation runs on your Mac. Optional external AI providers may charge for use.
+]]></description>
+            <enclosure url="https://m3kx2mv37nzf8tbz.public.blob.vercel-storage.com/updates/5.2.24/8a84665cbe7a7240ea43/yaprflow-5.2.24-GkJvDnzYug4GNxszp0qtdCWkRBTLlm.dmg" length="480470452" type="application/octet-stream" sparkle:edSignature="ZwebaRfogcgn/wQrqLHgyPvg30w8QpgzZ2fthP1wOHbe7xTZq6Yq/nv23GQ8cT1VXm4JWXkEx6UHHLhhO9kBBw=="/>
+        </item>
+        <item>
             <title>5.2.23</title>
             <pubDate>Fri, 25 Sep 2026 00:49:16 +0000</pubDate>
             <link>https://yaprflow.com/</link>
@@ -46,29 +67,9 @@ Speech recognition remains on-device and raw audio is not saved.
 ]]></description>
             <enclosure url="https://m3kx2mv37nzf8tbz.public.blob.vercel-storage.com/updates/5.2.22/07060ab4154e77f41c92/yaprflow-5.2.22-h451wpSbRtfssvHWM0R2foRH17Drlu.dmg" length="480461883" type="application/octet-stream" sparkle:edSignature="wvx67EntgYt//pf4pOvftxsfvJscgQl/2ieok0b6FU8aN7JFO6QlN48IPRONvzehCVH+5Ny16Nu7P3hKqOBuAA=="/>
         </item>
-        <item>
-            <title>5.2.21</title>
-            <pubDate>Thu, 24 Sep 2026 13:40:34 +0000</pubDate>
-            <link>https://yaprflow.com/</link>
-            <sparkle:version>34</sparkle:version>
-            <sparkle:shortVersionString>5.2.21</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <description sparkle:format="markdown"><![CDATA[# Yaprflow 5.2.21
-
-- Fixes Auto-paste permission setup so macOS shows the correct prompt and can
-  paste completed dictation at the current cursor.
-- Keeps the finished text on the clipboard when permission has not yet been
-  granted.
-
-Speech recognition remains on-device and raw audio is not saved. Auto-paste
-uses macOS permission only to send the standard Paste shortcut to the app you
-are currently using.
-]]></description>
-            <enclosure url="https://m3kx2mv37nzf8tbz.public.blob.vercel-storage.com/updates/5.2.21/636f06238a9ff531cbb6/yaprflow-5.2.21-E2jEJyzcXvXUjh4Qbopce8aWrHihNt.dmg" length="480453346" type="application/octet-stream" sparkle:edSignature="BXz5pxM56Ot7+PnYYegYiyDcyjrNdA+RD6XCn8v7knYNrTFrxsF0MZu4NBk22yqwtsBWREOuN1hpe5DOU9IgCA=="/>
-        </item>
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: s18cynoKKfWRy15t/A4qM7H19FS2ZsTZQE2YxgogdCAf1DiVnIO3R9OIU77zfNfr6Q6XcLX8sj29Uad/XmugDQ==
-length: 4175
+edSignature: 5U5Y5XW0sub3BMsj2F1vP48Ha5PDWHAMRqJZFTeuKfaKJD5CPqYZHTkTmpr9CfhCG4lNjRgtsCnVlhCfG+luDQ==
+length: 4240
 -->
