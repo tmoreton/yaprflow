@@ -1,26 +1,28 @@
 import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
-import { stat, realpath } from 'node:fs/promises';
+import { stat, realpath, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve, extname, sep } from 'node:path';
 import sessionHandler from '../api/session.mjs';
+
+import { renderHome } from '../lib/release.js';
+import { GET as legacy } from '../api/legacy.js';
+import { GET as config } from '../api/config.js';
+import { GET as download } from '../api/download.js';
 
 const root = resolve(fileURLToPath(new URL('../', import.meta.url)));
 const port = Number(process.env.PORT || 4173);
 const host = '127.0.0.1';
 process.env.NODE_ENV ||= 'development';
-process.env.CHECKOUT_BASE_URL ||= `http://${host}:${port}`;
-const routes = {
-  '/api/config': ['GET', () => import('../api/config.js')],
-  '/api/checkout': ['POST', () => import('../api/checkout.js')],
-  '/api/complete': ['GET', () => import('../api/complete.js')],
-  '/api/redeem': ['GET', () => import('../api/redeem.js')],
-  '/api/status': ['GET', () => import('../api/status.js')],
-  '/api/download': ['GET', () => import('../api/download.js')],
-  '/api/webhook': ['POST', () => import('../api/webhook.js')],
-};
+const routes = new Map([
+  ['/api/config', config],
+  ['/api/download', download],
+  ['/confirmation.html', legacy],
+  ['/api/complete', legacy],
+  ['/api/redeem', legacy],
+]);
 const publicPages = new Set([
-  'index.html', 'confirmation.html', 'confirmation.js', 'checkout.js',
+  'index.html', 'appcast.xml', 'voice-demo.js',
   'analytics.js', 'meta-pixel.js', 'analytics.css', 'styles.css', 'support.html', 'robots.txt', 'sitemap.xml',
 ]);
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -32,45 +34,23 @@ function finish(response, status, body = '') {
   response.end(body);
 }
 
-async function readApiBody(request) {
-  const chunks = [];
-  let size = 0;
-  for await (const chunk of request) {
-    size += chunk.length;
-    if (size > 1024 * 1024) throw Object.assign(new Error('REQUEST_TOO_LARGE'), { code: 'REQUEST_TOO_LARGE' });
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks);
-}
-
 export const server = createServer(async (request, response) => {
   response.setHeader('X-Content-Type-Options', 'nosniff');
   response.setHeader('Referrer-Policy', 'no-referrer');
   try {
     const url = new URL(request.url, `http://${host}:${port}`);
-    if (url.pathname === '/confirmation.html' && url.searchParams.has('session_id')) {
-      response.writeHead(303, { Location: `/api/complete${url.search}`, 'Cache-Control': 'private, no-store' });
-      return response.end();
-    }
     if (url.pathname === '/api/session') return await sessionHandler(request, response);
-    const route = routes[url.pathname];
+    if (!['GET', 'HEAD'].includes(request.method)) return finish(response, 405, 'Method not allowed.');
+    const route = routes.get(url.pathname);
     if (route) {
-      const [method, load] = route;
-      if (request.method !== method) {
-        response.setHeader('Allow', method);
-        return finish(response, 405, 'Method not allowed.');
-      }
-      const handler = (await load())[method];
-      const body = method === 'POST' ? await readApiBody(request) : undefined;
-      const result = await handler(new Request(url, { method, headers: request.headers, body }));
+      const result = route();
       response.writeHead(result.status, Object.fromEntries(result.headers));
-      return response.end(Buffer.from(await result.arrayBuffer()));
+      return response.end(request.method === 'HEAD' ? undefined : Buffer.from(await result.arrayBuffer()));
     }
     if (url.pathname === '/privacy.html') {
       response.writeHead(302, { Location: '/policies/#privacy' });
       return response.end();
     }
-    if (!['GET', 'HEAD'].includes(request.method)) return finish(response, 405, 'Method not allowed.');
     let pathname = decodeURIComponent(url.pathname).replace(/^\/+/, '');
     if (pathname.includes('\\') || pathname.split('/').some((part) => part === '..' || part === '.' || part.startsWith('.'))) {
       return finish(response, 404, 'Not found.');
@@ -85,6 +65,11 @@ export const server = createServer(async (request, response) => {
     if (await realpath(filename) !== filename ||
         (pathname.startsWith('assets/') && !['.svg', '.png', '.jpg', '.mp4'].includes(extname(filename)))) {
       return finish(response, 404, 'Not found.');
+    }
+    if (pathname === 'index.html') {
+      const home = renderHome(await readFile(filename, 'utf8'));
+      response.writeHead(200, { 'Content-Type': types['.html'], 'Cache-Control': 'no-cache' });
+      return response.end(request.method === 'HEAD' ? undefined : home);
     }
     const { size } = await stat(filename);
     let start = 0;
@@ -105,7 +90,7 @@ export const server = createServer(async (request, response) => {
       'Content-Type': types[extname(filename)] || 'application/octet-stream',
       'Content-Length': end - start + 1,
       'Accept-Ranges': 'bytes',
-      'Cache-Control': pathname === 'confirmation.html' ? 'private, no-store' : 'no-cache',
+      'Cache-Control': 'no-cache',
       ...(range ? { 'Content-Range': `bytes ${start}-${end}/${size}` } : {}),
     });
     if (request.method === 'HEAD') return response.end();

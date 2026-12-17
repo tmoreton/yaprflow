@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # Builds yaprflow.app, signs + notarizes + staples it, and packages it into a
-# local DMG. Paid binaries must be delivered through private checkout storage,
-# so this script does not publish them to public GitHub Releases.
+# local DMG. The website uses the signed Sparkle feed for free downloads.
+# See checkout/README.md for the upload and publication steps.
 #
 # Usage:
 #   scripts/release.sh                                    # local DMG build (uses MARKETING_VERSION)
 #   scripts/release.sh 5.0.1                              # local DMG build with explicit version
 #   DIRECT_BUILD_NUMBER=10 scripts/release.sh 5.1.4       # override CFBundleVersion
 #   SPARKLE_DOWNLOAD_URL_PREFIX=https://updates.example/ scripts/release.sh 5.1.4 --prepare-update
-#   scripts/release.sh 5.1.0 --publish              # rejected for paid builds
+#   scripts/release.sh 5.1.0 --publish                    # unsupported GitHub binary publication
 #   scripts/release.sh 5.1.0 --publish-source             # source-only release
 #   SKIP_NOTARIZE=1 scripts/release.sh                    # unsigned local test build
 #
@@ -83,7 +83,7 @@ if [[ "$PUBLISH_SOURCE" == true && "$PUBLISH_BINARY" == true ]]; then
     exit 2
 fi
 if [[ "$PUBLISH_BINARY" == true ]]; then
-    echo "error: paid Mac binaries must not be uploaded to public GitHub Releases; build locally and use private checkout delivery" >&2
+    echo "error: publish the Mac installer through the signed update feed (see checkout/README.md)" >&2
     exit 2
 fi
 if [[ "$PUBLISH_BINARY" == true && "${SKIP_NOTARIZE:-0}" == "1" ]]; then

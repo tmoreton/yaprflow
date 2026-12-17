@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Creates a signed Sparkle appcast and stages a release archive for upload.
-# This script does not publish the paid binary. Upload the staged DMG first,
+# This script does not publish the binary. Upload the staged DMG first,
 # then publish the generated appcast only after its enclosure URL is live.
 
 set -euo pipefail

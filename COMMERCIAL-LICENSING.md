@@ -21,8 +21,8 @@ distributed, and the expected number of users or customers. Commercial rights
 exist only after the copyright owner grants them under a separate written
 agreement.
 
-Purchasing an official Yaprflow app binary through yaprflow.com or the Mac App
-Store provides the end-user rights described by the applicable purchase and
+Downloading an official Yaprflow app binary through yaprflow.com or the Mac App
+Store provides the end-user rights described by the applicable app license or
 store terms. It does not grant rights to reuse the repository source
 commercially.
 

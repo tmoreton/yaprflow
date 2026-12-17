@@ -1,7 +1,7 @@
 export const META_PIXEL_ID = '1391229936449100';
 export const MARKETING_CONSENT_KEY = 'yaprflow.marketing-consent.v1';
 const hosts = new Set(['yaprflow.com', 'www.yaprflow.com']);
-const pages = new Set(['/', '/index.html', '/confirmation.html']);
+const pages = new Set(['/', '/index.html']);
 const privateReference = /(?:cs_(?:test|live)_|session_id|client_secret|vercel-blob|payment_intent|(?:^|[?&])(?:token|signature)=)/i;
 
 export function readTrackingPreference(window, key) {
@@ -16,7 +16,7 @@ export function readTrackingPreference(window, key) {
 }
 
 function containsPrivateReference(value) {
-  // URLs may encode query keys or a referring checkout URL more than once.
+  // URLs may encode query keys or a private referring URL more than once.
   for (let depth = 0; depth < 3; depth++) {
     if (privateReference.test(value)) return true;
     try {
@@ -37,27 +37,15 @@ export function hasPrivatePageReference(window, document) {
 export function isPixelPageSafe(window, document) {
   const location = window.location;
   if (location?.protocol !== 'https:' || !hosts.has(location.hostname) || !pages.has(location.pathname)) return false;
-  // The completion endpoint removes private session references before this document exists.
-  // Fail closed for old/raw links or a private referring URL if a hosting redirect is misconfigured.
   return !hasPrivatePageReference(window, document);
 }
 
 export function createMetaPixel(window, document) {
   let consent = readTrackingPreference(window, MARKETING_CONSENT_KEY);
   let started = false;
-  let purchase = null;
-  const sent = new Set();
   const eligible = isPixelPageSafe(window, document);
-  function track(name, parameters = {}, options) {
-    if (!started || consent !== 'granted' || !eligible) return false;
-    window.fbq('trackSingle', META_PIXEL_ID, name, parameters, ...(options ? [options] : []));
-    return true;
-  }
-  function sendPurchase() {
-    if (!purchase || sent.has(purchase.transaction_id)) return;
-    if (track('Purchase', { value: purchase.value, currency: purchase.currency,
-      content_ids: ['yaprflow-mac'], content_type: 'product', num_items: 1 },
-    { eventID: `yaprflow-purchase-${purchase.transaction_id}` })) sent.add(purchase.transaction_id);
+  function track(name, parameters = {}) {
+    if (started && consent === 'granted' && eligible) window.fbq('trackSingle', META_PIXEL_ID, name, parameters);
   }
   function start() {
     if (started || consent !== 'granted' || !eligible) return;
@@ -88,7 +76,6 @@ export function createMetaPixel(window, document) {
     if (['/', '/index.html'].includes(window.location.pathname)) {
       track('ViewContent', { content_ids: ['yaprflow-mac'], content_type: 'product', content_name: 'Yaprflow for Mac' });
     }
-    sendPurchase();
   }
   function choose(value) {
     if (!['granted', 'denied'].includes(value)) return false;
@@ -110,18 +97,5 @@ export function createMetaPixel(window, document) {
   start();
   return {
     get consent() { return consent; }, choose,
-    checkout(config) {
-      if (config?.enabled === true && config.mode === 'live') track('InitiateCheckout', {
-        content_ids: ['yaprflow-mac'], content_type: 'product', num_items: 1,
-      });
-    },
-    purchase(result) {
-      const value = result?.analytics;
-      purchase = result?.paid === true && result.mode === 'live' &&
-        /^[a-f0-9]{64}$/.test(value?.transaction_id || '') && /^[A-Z]{3}$/.test(value?.currency || '') &&
-        Number.isFinite(value?.value) && value.value >= 0
-        ? { transaction_id: value.transaction_id, currency: value.currency, value: value.value } : null;
-      sendPurchase();
-    },
   };
 }

@@ -35,7 +35,7 @@ jobs:
       - name: Exercise iOS meeting persistence
         run: scripts/ios-meeting-store-smoke.sh
 
-      - name: Verify checkout service
+      - name: Verify website and free download
         working-directory: checkout
         run: |
           npm ci

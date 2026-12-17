@@ -25,7 +25,7 @@ while In-person Meeting mode captures the device microphone alongside typed
 notes and saves a local meeting record and Markdown export. Mobile does not
 claim to capture audio from other apps.
 
-The Mac app is distributed as signed, notarized downloads from yaprflow.com.
+The Mac app is available as a free, signed and notarized download from yaprflow.com.
 There is no in-app sign-in, advertising, cross-app tracking, or cloud
 transcription service. The source remains available for inspection and
 licensed noncommercial builds.
@@ -75,14 +75,14 @@ system audio. It does not retain raw dictation or meeting recordings.
 
 ## Install
 
-The Mac app is distributed as a paid, signed, notarized DMG through the
-[Yaprflow website](https://yaprflow.com/). Live Stripe checkout delivers the
-current private installer after purchase; see [`checkout/`](checkout/README.md)
-for the verified deployment status. No App Store account is required to run it.
+[Download Yaprflow for Mac](https://yaprflow.com/api/download) for free.
+Open the signed and notarized disk image, drag Yaprflow to Applications, then
+open the app and allow microphone access. No account or activation is required.
+See the [install guide](https://yaprflow.com/#download) for details.
 
 Developers may also clone and build the source for uses permitted by its
 applicable license. Commercial source use requires a separate written license.
-Official compiled purchases use the separate [customer license](EULA.md).
+The official compiled app uses the separate [app license](EULA.md).
 
 The Mac app requires macOS 14 Sonoma or later. The repository also contains an
 iPhone/iPad source target requiring iOS 17 or later; it is separate from the
@@ -220,8 +220,8 @@ Spanish, Swedish, and Ukrainian. Language selection is automatic.
 yaprflow/                       macOS menu-bar app
 yaprflow-iOS/                   iPhone and iPad app target
 yaprflow.xcodeproj/             Xcode project and shared schemes
-docs/                           current GitHub Pages website and bundle brief
-checkout/                       redesigned website, Stripe checkout, private downloads
+docs/                           legacy GitHub Pages website and bundle brief
+checkout/                       production website and signed Mac downloads
 scripts/fetch-models.sh         fetches and verifies pinned build-time models
 scripts/copy-models.sh          verifies and stages the exact Xcode model payload
 scripts/app-store-release.sh    creates and verifies Mac App Store packages
@@ -279,11 +279,11 @@ scripts/ios-meeting-store-smoke.sh
 The shared schemes are:
 
 - `yaprflow`: direct-download macOS build with Sparkle, bundle ID
-  `com.tmoreton.yaprflow`, version 5.2.0 (13).
+  `com.tmoreton.yaprflow`, version 5.2.24 (37).
 - `yaprflow-AppStore`: Mac App Store build without Sparkle, using the same app
   identity and version so both editions are produced from the same source.
 - `yaprflow-iOS`: iPhone/iPad, bundle ID `com.tmoreton.yaprflow.ios`, version
-  1.0.0 (4).
+  1.0.0 (8).
 
 The fetch script pins exact Hugging Face revisions and validates every bundled
 model file with `scripts/model-checksums.sha256`.
@@ -291,20 +291,16 @@ model file with `scripts/model-checksums.sha256`.
 ## Distribution and releases
 
 The Mac app has two isolated distribution paths. The `yaprflow` scheme produces
-a Developer ID signed and notarized DMG for paid website downloads. The
+a Developer ID signed and notarized DMG for free website downloads. The
 `yaprflow-AppStore` scheme produces an App Store signed package with no Sparkle
 framework, feed settings, updater UI, or Sparkle installer entitlements. Apple
 delivers updates for that edition. Both editions use the same marketing version
 and build number for each release.
 
-The website, Stripe checkout, and private download service live together in
-[`checkout/`](checkout/README.md). The test purchase and private file delivery
-have been verified in Vercel Preview. Production is live at the confirmed US
-$7.99 one-time price and points to the verified Yaprflow 5.2.16 installer. The
-original site remains preserved in `docs/`.
-The release script verifies the bundled app,
-entitlements, notices, privacy manifest, and model hashes before it publishes
-anything.
+The production website lives in [checkout/](checkout/README.md). Its download
+links use the newest installer from the signed Sparkle feed. The original
+website remains in the docs directory. The release script verifies the bundled
+app, entitlements, notices, privacy manifest, and model hashes before packaging.
 
 For a local unsigned test DMG:
 
@@ -317,10 +313,10 @@ notarization credentials, put the Mac Aptabase app key in the ignored `.env`
 (see `.env.example`), then run:
 
 ```bash
-scripts/release.sh 5.2.0
+scripts/release.sh 5.2.24
 ```
 
-The resulting DMG stays private until the paid checkout is configured.
+The resulting DMG stays local until you upload it to the updater store.
 
 ### Direct-download updates
 
@@ -332,55 +328,16 @@ the appcast's `sparkle:version` with the app's increasing `CFBundleVersion`;
 every release must therefore increment `CURRENT_PROJECT_VERSION` as well as the
 marketing version.
 
-The stable feed is `https://yaprflow.com/appcast.xml`. It currently offers
-Yaprflow 5.2.22 build 35; Yaprflow 5.2.8 was the first published updater release.
-Updater archives are stored in the isolated public Vercel Blob store
-`yaprflow-sparkle-updates`. Each immutable URL uses an opaque path and randomized
-filename and is referenced only by the signed feed; it is not linked from the
-website, checkout, sitemap, or paid-download endpoint. The customer download
-remains in the separate private Blob store. To stage a later signed release, run:
+The stable feed is [appcast.xml](https://yaprflow.com/appcast.xml). The first
+item identifies the current Mac download. Publish the notarized DMG to the
+existing public Yaprflow updater store, verify it, and run the **Publish
+Sparkle update** workflow with its immutable URL and SHA-256. See the
+[website release instructions](checkout/README.md#release).
 
-```bash
-DIRECT_BUILD_NUMBER=31 \
-  scripts/release.sh 5.3.0
-
-SPARKLE_DOWNLOAD_URL_PREFIX=https://<public-store>.public.blob.vercel-storage.com/updates/5.3.0/<opaque-id>/ \
-  SPARKLE_RELEASE_NOTES_FILE=release-notes/5.3.0.md \
-  SPARKLE_EMBED_RELEASE_NOTES=true \
-  scripts/prepare-sparkle-update.sh build/yaprflow-5.3.0.dmg
-```
-
-This writes the signed archive and appcast to `build/sparkle-update/`. Upload the
-archive first, verify its HTTPS URL, then replace `checkout/appcast.xml` with the
-generated feed and deploy the website. The private Sparkle EdDSA key is stored
-in the macOS login Keychain under account `com.tmoreton.yaprflow`. The matching
-key is also stored as the environment-scoped GitHub Actions secret
-`SPARKLE_PRIVATE_KEY` in `sparkle-release`; only its public key is committed.
-The workflow passes the secret to Sparkle through standard input and never
-writes it into the repository or logs. Run
-`scripts/configure-sparkle-github-secret.sh` to replace the secret from the
-existing Keychain key.
-
-For a later release, upload the signed and notarized DMG immutably to the
-isolated updater Blob store with `addRandomSuffix` enabled. Generate the feed
-against the exact returned URL, verify the full downloaded checksum and both
-Sparkle signatures, then publish `checkout/appcast.xml`. Set
-`SPARKLE_RELEASE_NOTES_FILE` and `SPARKLE_EMBED_RELEASE_NOTES=true` to keep the
-release notes inside the signed feed rather than creating another public asset.
-The **Publish Sparkle update** GitHub workflow accepts that exact Blob URL and
-the verified SHA-256, regenerates and verifies the signed feed, runs the website
-tests, and commits the feed to `main`.
-
-The first updater-enabled Yaprflow release is 5.1.4 and requires a manual
-website download because 5.1.3 does not contain Sparkle. Later releases can
-update automatically. Sparkle validates the update archive before extraction
-and requires the appcast itself to carry a valid EdDSA signature.
-Yaprflow currently has no in-app license entitlement, so an update archive URL
-that Sparkle can download without authentication is also downloadable to anyone
-who obtains the opaque URL from the feed. The isolated store and unlisted,
-randomized path prevent casual discovery; they are not an authorization layer.
-The `--publish` option rejects public binary publication. A source-only release
-is still available with `--publish-source`.
+The workflow uses the Sparkle signing key in the GitHub Actions release
+environment. The app validates the signed feed and archive. The website
+also verifies the feed signature before selecting the free installer.
+Older versions without the updater can install the latest disk image directly.
 
 ### Mac App Store updates
 
@@ -401,7 +358,7 @@ script does not upload the package; upload the verified package with Transporter
 or App Store Connect. Once Apple approves and releases it, the Mac App Store
 handles automatic updates for customers who installed that edition.
 
-Website and App Store purchases are separate. Each installed edition remains on
+The website and App Store editions are separate. Each installed edition remains on
 its own update channel. Installing one edition over the other intentionally
 switches the installed copy to the newly installed channel.
 

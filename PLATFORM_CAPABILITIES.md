@@ -13,7 +13,7 @@ generalize a capability from one platform to another.
 | Dictation | Global shortcut, live preview, clipboard copy, and local Markdown history | In-app microphone capture, clipboard copy, and up to 50 recent local results |
 | Meetings | Microphone and system audio, typed notes, templates, local JSON/Markdown records, and optional generated notes | Microphone only, typed notes, templates, and local JSON/Markdown records |
 | Generated text | Apple Intelligence on supported Macs, OpenAI, OpenRouter, or Ollama | Not currently available |
-| Distribution | Signed and notarized direct download; separate App Store target exists | App Store/TestFlight target |
+| Distribution | Free, signed and notarized direct download. A separate App Store target exists | App Store/TestFlight target |
 
 Both platforms process speech locally, bundle their speech and voice-activity
 models, and discard raw audio after transcription. Meeting records do not sync

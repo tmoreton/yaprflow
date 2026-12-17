@@ -12,7 +12,7 @@ Apache License 2.0 that accompanied those versions.
 Repository revisions after that boundary through
 0153bbd696421d07cca72822c8840a028e064ebb remain available under PolyForm
 Shield 1.0.0. Official Yaprflow app binaries are distributed under their
-applicable end-user purchase or store terms. Commercial repository source
+applicable end-user license or store terms. Commercial repository source
 licenses are available separately from tim@yaprflow.com.
 
 Sparkle 2.10.0

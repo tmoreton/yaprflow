@@ -12,9 +12,12 @@ struct OnboardingView: View {
     let onComplete: () -> Void
     let onRestart: () -> Void
 
+    static let size = NSSize(width: 520, height: 520)
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var step: OnboardingStep = .welcome
     @State private var micStatus: AVAuthorizationStatus = AVCaptureDevice.authorizationStatus(for: .audio)
-    @State private var screenCaptureGranted = CGPreflightScreenCaptureAccess()
+    @State private var screenCaptureGranted = false
     @State private var hasRequestedScreenCapture = false
     @State private var screenCaptureRequiresRestart = false
 
@@ -29,35 +32,56 @@ struct OnboardingView: View {
             }
             .transition(.opacity)
         }
-        .frame(width: 520, height: 520)
+        .frame(width: Self.size.width, height: Self.size.height)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            refreshPermissionStatuses()
+            if step == .permissions { refreshPermissionStatuses() }
         }
     }
+
+    #if DIRECT_DISTRIBUTION
+    private let tagline = "Free offline dictation for Mac"
+    #else
+    private let tagline = "Offline dictation for Mac"
+    #endif
 
     private var welcomeScreen: some View {
         VStack(spacing: 0) {
             Spacer()
-            Image(nsImage: onboardingIcon)
+            Image(nsImage: NSApp.applicationIconImage ?? NSWorkspace.shared.icon(forFile: Bundle.main.bundlePath))
                 .resizable()
                 .interpolation(.high)
-                .frame(width: 128, height: 128)
-                .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+                .frame(width: 112, height: 112)
+                .accessibilityHidden(true)
             Text("Yaprflow")
                 .font(.system(size: 40, weight: .bold))
                 .foregroundStyle(.white)
                 .padding(.top, 24)
-            Text("Private, offline dictation for macOS")
-                .font(.system(size: 14))
-                .foregroundStyle(Color.white.opacity(0.55))
-                .padding(.top, 8)
+            Text(tagline)
+                .font(.system(size: 15))
+                .foregroundStyle(Color.white.opacity(0.8))
+                .padding(.top, 6)
+
+            VStack(spacing: 8) {
+                Text(AppState.shared.hotkey.displayString)
+                    .font(.system(size: 21, weight: .semibold, design: .rounded))
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 6)
+                    .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+                Text("Press once to speak. Press again to copy your words.")
+                    .font(.callout)
+                    .foregroundStyle(Color.white.opacity(0.85))
+            }
+            .accessibilityElement(children: .combine)
+            .padding(.top, 26)
             Spacer()
             Button {
-                withAnimation(.easeInOut(duration: 0.25)) { step = .permissions }
+                refreshPermissionStatuses()
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) { step = .permissions }
             } label: {
                 Text("Get started").frame(maxWidth: .infinity)
             }
             .buttonStyle(OnboardingButtonStyle())
+            .keyboardShortcut(.defaultAction)
             .frame(width: 260)
             .padding(.bottom, 48)
         }
@@ -67,20 +91,21 @@ struct OnboardingView: View {
         VStack(spacing: 0) {
             Spacer()
             Image(systemName: "checkmark.shield.fill")
-                .font(.system(size: 52))
+                .font(.system(size: 42))
                 .foregroundStyle(.white)
-                .frame(width: 128, height: 128)
+                .frame(width: 92, height: 92)
+                .accessibilityHidden(true)
                 .background(
                     RoundedRectangle(cornerRadius: 28)
                         .fill(Color.white.opacity(0.08))
                 )
-            Text("Enable permissions")
+            Text("Set up dictation")
                 .font(.system(size: 26, weight: .semibold))
                 .foregroundStyle(.white)
                 .padding(.top, 24)
-            Text("Dictation needs your microphone. Meeting Notes also needs\nScreen & System Audio access. Audio never leaves your Mac.")
+            Text("Only the microphone is needed for dictation.\nYou can add Mac audio for Meeting Notes later.")
                 .font(.system(size: 13))
-                .foregroundStyle(Color.white.opacity(0.55))
+                .foregroundStyle(Color.white.opacity(0.8))
                 .multilineTextAlignment(.center)
                 .lineSpacing(4)
                 .padding(.top, 8)
@@ -93,11 +118,11 @@ struct OnboardingView: View {
                 )
                 permissionRow(
                     title: "Screen & System Audio",
-                    detail: "Mac audio in Meeting Notes — your screen is never saved",
+                    detail: "For Meeting Notes only. Your screen is never saved.",
                     isGranted: screenCaptureGranted
                 )
             }
-            .frame(width: 360)
+            .frame(width: 390)
             .padding(.top, 22)
 
             Spacer()
@@ -108,13 +133,18 @@ struct OnboardingView: View {
                     Text(primaryButtonTitle).frame(maxWidth: .infinity)
                 }
                 .buttonStyle(OnboardingButtonStyle())
+                .keyboardShortcut(.defaultAction)
                 .frame(width: 260)
 
-                if micStatus != .authorized || !screenCaptureGranted {
-                    Button(skipButtonTitle) { onComplete() }
-                        .buttonStyle(.plain)
-                        .font(.system(size: 12))
-                        .foregroundStyle(Color.white.opacity(0.45))
+                if micStatus != .authorized {
+                    Button("Set up later", action: onComplete)
+                        .buttonStyle(.link)
+                        .keyboardShortcut(.cancelAction)
+                } else if !screenCaptureGranted {
+                    Button(hasRequestedScreenCapture ? "Open Screen & Audio Settings" : "Enable Mac audio for Meeting Notes") {
+                        requestMeetingAudio()
+                    }
+                    .buttonStyle(.link)
                 }
             }
             .padding(.bottom, 40)
@@ -133,18 +163,7 @@ struct OnboardingView: View {
             @unknown default: return "Open Microphone Settings"
             }
         }
-        if !screenCaptureGranted {
-            return hasRequestedScreenCapture
-                ? "Open Screen & Audio Settings"
-                : "Allow Screen & System Audio"
-        }
-        return "Continue"
-    }
-
-    private var skipButtonTitle: String {
-        micStatus == .authorized
-            ? "Continue with Dictation only"
-            : "Set up later"
+        return screenCaptureGranted ? "Finish setup" : "Continue with Dictation"
     }
 
     private func handlePrimaryAction() {
@@ -168,11 +187,10 @@ struct OnboardingView: View {
             return
         }
 
-        guard !screenCaptureGranted else {
-            onComplete()
-            return
-        }
+        onComplete()
+    }
 
+    private func requestMeetingAudio() {
         if hasRequestedScreenCapture {
             openPrivacySettings(pane: "Privacy_ScreenCapture")
         } else {
@@ -195,7 +213,7 @@ struct OnboardingView: View {
                     .foregroundStyle(.white)
                 Text(detail)
                     .font(.system(size: 11))
-                    .foregroundStyle(Color.white.opacity(0.5))
+                    .foregroundStyle(Color.white.opacity(0.75))
             }
 
             Spacer()
@@ -203,14 +221,8 @@ struct OnboardingView: View {
         .padding(.horizontal, 14)
         .frame(height: 54)
         .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 10))
-    }
-
-    private var onboardingIcon: NSImage {
-        guard let url = Bundle.main.url(forResource: "AppIcon", withExtension: "icns"),
-              let image = NSImage(contentsOf: url) else {
-            return NSWorkspace.shared.icon(forFile: Bundle.main.bundlePath)
-        }
-        return image
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(isGranted ? "Allowed" : "Not allowed")
     }
 
     private func refreshPermissionStatuses() {
@@ -236,6 +248,7 @@ private struct OnboardingButtonStyle: ButtonStyle {
             .font(.system(size: 14, weight: .semibold))
             .foregroundStyle(.black)
             .padding(.vertical, 12)
+            .contentShape(Rectangle())
             .background(
                 RoundedRectangle(cornerRadius: 10)
                     .fill(Color.white.opacity(configuration.isPressed ? 0.85 : 1.0))
@@ -268,7 +281,7 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
 
         let hosting = NSHostingController(rootView: rootView)
         let newWindow = NSWindow(contentViewController: hosting)
-        newWindow.setContentSize(NSSize(width: 480, height: 520))
+        newWindow.setContentSize(OnboardingView.size)
         newWindow.styleMask = [.titled, .closable, .fullSizeContentView]
         newWindow.titlebarAppearsTransparent = true
         newWindow.titleVisibility = .hidden

@@ -5,6 +5,9 @@
   "functions": {
     "api/session.mjs": {
       "maxDuration": 30
+    },
+    "api/download.js": {
+      "includeFiles": "appcast.xml"
     }
   },
   "redirects": [
@@ -31,18 +34,6 @@
       "permanent": true
     },
     {
-      "source": "/confirmation.html",
-      "has": [
-        {
-          "type": "query",
-          "key": "session_id",
-          "value": "(?<session_id>.*)"
-        }
-      ],
-      "destination": "/api/complete",
-      "permanent": false
-    },
-    {
       "source": "/privacy.html",
       "destination": "/policies/#privacy",
       "permanent": true
@@ -54,7 +45,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; base-uri 'none'; form-action 'self' https://checkout.stripe.com; frame-ancestors 'none'; object-src 'none'; script-src 'self' https://connect.facebook.net https://www.googletagmanager.com 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' https://www.facebook.com https://*.google-analytics.com https://www.googletagmanager.com data:; media-src 'self' blob:; connect-src 'self' https://www.facebook.com https://connect.facebook.net https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://api.openai.com"
+          "value": "default-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'; script-src 'self' https://connect.facebook.net https://www.googletagmanager.com 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' https://www.facebook.com https://*.google-analytics.com https://www.googletagmanager.com data:; media-src 'self' blob:; connect-src 'self' https://www.facebook.com https://connect.facebook.net https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://api.openai.com"
         },
         {
           "key": "Referrer-Policy",
@@ -69,23 +60,20 @@
           "value": "camera=(), microphone=(self), geolocation=()"
         }
       ]
-    },
+    }
+  ],
+  "rewrites": [
     {
       "source": "/confirmation.html",
-      "headers": [
-        {
-          "key": "Cache-Control",
-          "value": "private, no-store, max-age=0"
-        },
-        {
-          "key": "Content-Security-Policy",
-          "value": "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; script-src 'self' https://connect.facebook.net https://www.googletagmanager.com; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://www.facebook.com https://connect.facebook.net https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; img-src 'self' https://www.facebook.com https://*.google-analytics.com https://www.googletagmanager.com"
-        },
-        {
-          "key": "X-Robots-Tag",
-          "value": "noindex, nofollow"
-        }
-      ]
+      "destination": "/api/legacy"
+    },
+    {
+      "source": "/api/complete",
+      "destination": "/api/legacy"
+    },
+    {
+      "source": "/api/redeem",
+      "destination": "/api/legacy"
     }
   ]
 }

@@ -1,7 +1,7 @@
 # App Store submission
 
-> Current plan: distribute the direct edition through paid checkout at
-> yaprflow.com and the separate App Store edition through Apple. The App Store
+> The direct edition is available as a free download at
+> yaprflow.com. This checklist describes the separate Apple submission. The App Store
 > build excludes Sparkle and receives updates only through Apple.
 
 This is the working App Store Connect copy and release checklist for Yaprflow's
@@ -455,7 +455,7 @@ Do not promise migration completion until this signed-build test passes.
 
 ## GitHub and source releases
 
-Official production binaries are distributed through the App Store. The
+The free website installer is distributed through the signed Sparkle feed. The
 release script's `--publish-source` option may create an annotated tag and a
 source-only GitHub release, but it does not upload the locally built DMG. The
 former `--publish` option fails closed.

@@ -3,10 +3,6 @@ import test from 'node:test';
 import { createMetaPixel, MARKETING_CONSENT_KEY, META_PIXEL_ID } from '../meta-pixel.js';
 import { createAnalytics, CONSENT_KEY } from '../analytics.js';
 
-const purchase = { paid: true, mode: 'live', analytics: {
-  transaction_id: 'a'.repeat(64), currency: 'USD', value: 7.99, tax: 0.71,
-} };
-const config = { enabled: true, mode: 'live', price: { amount: 799, currency: 'usd' } };
 function fixture({ url = 'https://yaprflow.com/', referrer = '', marketing, analytics, storage } = {}) {
   const values = storage || new Map([[MARKETING_CONSENT_KEY, marketing], [CONSENT_KEY, analytics]].filter(([, value]) => value !== undefined));
   const scripts = [], deletedCookies = [], reloads = [];
@@ -66,7 +62,6 @@ test('Meta respects stored opt-outs and invalid choices, and excludes local, pre
   ];
   for (const options of cases) {
     const f = fixture(options), pixel = createMetaPixel(f.window, f.document);
-    pixel.checkout(config); pixel.purchase(purchase);
     assert.equal(f.scripts.length, 0, JSON.stringify(options));
     assert.equal(f.commands().length, 0);
   }
@@ -86,47 +81,6 @@ test('landing opt-in initializes the supplied pixel once and sends only page and
   assert.equal(f.values.get(MARKETING_CONSENT_KEY), 'granted');
 });
 
-test('checkout counts only enabled live checkout attempts', () => {
-  const f = fixture({ marketing: 'granted' }), pixel = createMetaPixel(f.window, f.document);
-  for (const value of [null, {}, { ...config, enabled: false }, { ...config, enabled: 'true' }, { ...config, mode: 'test' }]) pixel.checkout(value);
-  assert.equal(f.events().length, 2);
-  pixel.checkout(config);
-  assert.deepEqual(f.events().map(args => args[2]), ['PageView', 'ViewContent', 'InitiateCheckout']);
-});
-
-test('verified purchase uses actual value and currency, filters private fields, and suppresses polling duplicates', () => {
-  const f = fixture({ url: 'https://yaprflow.com/confirmation.html', marketing: 'granted' });
-  const pixel = createMetaPixel(f.window, f.document);
-  pixel.purchase({ ...purchase, email: 'buyer@example.com', analytics: { ...purchase.analytics,
-    session_id: 'cs_live_private', email: 'buyer@example.com', items: [{ name: 'private transcript' }] } });
-  pixel.purchase(purchase); pixel.purchase(purchase);
-  assert.deepEqual(f.events().map(args => args[2]), ['PageView', 'Purchase']);
-  assert.deepEqual(f.events()[1], ['trackSingle', META_PIXEL_ID, 'Purchase', {
-    value: 7.99, currency: 'USD', content_ids: ['yaprflow-mac'], content_type: 'product', num_items: 1,
-  }, { eventID: `yaprflow-purchase-${purchase.analytics.transaction_id}` }]);
-  assert.doesNotMatch(JSON.stringify(f.commands()), /cs_live|buyer@|session_id|private transcript/);
-  const revisit = fixture({ url: 'https://yaprflow.com/confirmation.html', storage: f.values });
-  createMetaPixel(revisit.window, revisit.document).purchase(purchase);
-  assert.deepEqual(revisit.events()[1][4], f.events()[1][4]);
-});
-
-test('unpaid, sandbox and malformed purchases never convert; verified purchase can wait for consent', () => {
-  const f = fixture({ url: 'https://yaprflow.com/confirmation.html', marketing: 'denied' });
-  const pixel = createMetaPixel(f.window, f.document);
-  for (const value of [null, {}, { ...purchase, mode: 'test' }, { ...purchase, paid: false },
-    { ...purchase, analytics: { ...purchase.analytics, transaction_id: 'cs_live_private' } },
-    { ...purchase, analytics: { ...purchase.analytics, value: NaN } },
-    { ...purchase, analytics: { ...purchase.analytics, currency: 'usd' } }]) pixel.purchase(value);
-  pixel.choose('granted');
-  assert.deepEqual(f.events().map(args => args[2]), ['PageView']);
-  const waiting = fixture({ url: 'https://yaprflow.com/confirmation.html', marketing: 'denied' });
-  const pending = createMetaPixel(waiting.window, waiting.document);
-  pending.purchase(purchase);
-  assert.equal(waiting.events().length, 0);
-  pending.choose('granted');
-  assert.deepEqual(waiting.events().map(args => args[2]), ['PageView', 'Purchase']);
-});
-
 test('shared choices keep analytics separate and save both preferences before revocation reload', () => {
   const f = fixture({ analytics: 'granted', marketing: 'denied' }), analytics = createAnalytics(f.window, f.document);
   assert.equal(f.window.fbq, undefined);
@@ -139,8 +93,8 @@ test('shared choices keep analytics separate and save both preferences before re
   assert.equal(revisit.window.fbq, undefined);
   assert.equal(revisit.scripts.filter(script => script.src.includes('googletagmanager.com')).length, 1);
   analytics.choosePreferences('all');
-  analytics.checkout(config); analytics.purchase(purchase);
-  assert.deepEqual(f.events().map(args => args[2]), ['PageView', 'ViewContent', 'InitiateCheckout', 'Purchase']);
+  analytics.download();
+  assert.deepEqual(f.events().map(args => args[2]), ['PageView', 'ViewContent']);
   analytics.choosePreferences('denied');
   assert.equal(f.reloads.length, 1);
   for (const key of [MARKETING_CONSENT_KEY, CONSENT_KEY]) assert.equal(f.reloads[0].get(key), 'denied');
@@ -149,7 +103,7 @@ test('shared choices keep analytics separate and save both preferences before re
   assert.ok(f.deletedCookies.some(value => value.startsWith('_fbc=')));
   assert.ok(f.deletedCookies.every(value => !value.startsWith('necessary=')));
   const count = f.events().length;
-  analytics.checkout(config); analytics.purchase(purchase);
+  analytics.download();
   assert.equal(f.events().length, count);
 });
 
@@ -168,9 +122,9 @@ test('restricted storage and a blocked advertising script cannot prevent Google 
     blocked.scripts.push(script);
   };
   const other = createAnalytics(blocked.window, blocked.document);
-  other.checkout(config); other.purchase(purchase);
+  other.download();
   assert.equal(blocked.scripts.length, 1);
-  assert.ok(blocked.window.dataLayer.some(args => args[0] === 'event' && args[1] === 'purchase'));
+  assert.ok(blocked.window.dataLayer.some(args => args[0] === 'event' && args[1] === 'download_click'));
 });
 
 test('a failed Meta revoke still removes advertising cookies and reloads with both choices saved', () => {

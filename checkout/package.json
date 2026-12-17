@@ -1,16 +1,14 @@
 {
-  "name": "yaprflow-checkout",
+  "name": "yaprflow-website",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "node --env-file-if-exists=.env.local scripts/dev.mjs",
     "build": "node scripts/build.mjs",
-    "upload:release": "node scripts/upload-private-release.mjs",
+    "upload:release": "node scripts/upload-public-updater.mjs",
     "test": "node --test"
   },
-  "dependencies": {
-    "@vercel/blob": "2.8.0",
-    "resend": "6.28.1",
-    "stripe": "22.6.2"
+  "devDependencies": {
+    "@vercel/blob": "2.8.0"
   }
 }

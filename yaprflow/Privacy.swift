@@ -253,7 +253,11 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Version \(appVersion)")
                         .font(.callout.weight(.medium))
-                    #if !DIRECT_DISTRIBUTION
+                    #if DIRECT_DISTRIBUTION
+                    Text("Free download from yaprflow.com")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    #else
                     Text("Updates are installed through the Mac App Store.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
