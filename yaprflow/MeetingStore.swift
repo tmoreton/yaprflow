@@ -9,19 +9,18 @@ extension Notification.Name {
 final class MeetingStore: ObservableObject {
     static let shared = MeetingStore()
 
-    @Published private(set) var meetings: [MeetingRecord] = []
-    @Published private(set) var errorMessage: String?
-
     private let fileManager: FileManager
     private let rootOverride: URL?
 
     init(fileManager: FileManager = .default, rootOverride: URL? = nil) {
         self.fileManager = fileManager
         self.rootOverride = rootOverride ?? Self.audioSmokeTestRoot()
-        refresh()
     }
 
     private static func audioSmokeTestRoot() -> URL? {
+        if ProcessInfo.processInfo.arguments.contains("--smoke-test-meeting-notes") {
+            return FileManager.default.temporaryDirectory.appendingPathComponent("meeting-smoke-\(UUID().uuidString)")
+        }
         #if DEBUG
         guard ProcessInfo.processInfo.arguments.contains("--smoke-test-meeting-audio") else {
             return nil
@@ -35,94 +34,27 @@ final class MeetingStore: ObservableObject {
         #endif
     }
 
-    func refresh() {
-        do {
-            let result = try diskStore().load()
-            meetings = result.meetings
-            errorMessage = recoveryMessage(for: result.issues)
-        } catch {
-            meetings = []
-            errorMessage = "The meeting library could not be loaded: \(error.localizedDescription)"
-        }
-    }
-
-    func meeting(id: UUID) -> MeetingRecord? {
-        meetings.first { $0.id == id }
-    }
-
+    // The capture path must never open or enumerate the rest of the Library.
     @discardableResult
-    func save(_ meeting: MeetingRecord) throws -> URL {
-        do {
-            let saved = try diskStore().save(meeting)
-            if let index = meetings.firstIndex(where: { $0.id == saved.meeting.id }) {
-                meetings[index] = saved.meeting
-            } else {
-                meetings.append(saved.meeting)
-            }
-            meetings.sort { $0.startedAt > $1.startedAt }
-            errorMessage = nil
-            NotificationCenter.default.post(name: .yaprflowMeetingsChanged, object: saved.meeting.id)
-            return saved.exportURL
-        } catch {
-            errorMessage = "The meeting could not be saved: \(error.localizedDescription)"
-            throw error
+    func save(_ meeting: MeetingRecord, notify: Bool = true) throws -> URL {
+        let saved = try diskStore().save(meeting, alreadyReconciled: true)
+        if notify {
+            NotificationCenter.default.post(name: .yaprflowMeetingsChanged, object: meeting.id)
         }
-    }
-
-    @discardableResult
-    func saveReportingError(_ meeting: MeetingRecord) -> Bool {
-        do {
-            _ = try save(meeting)
-            return true
-        } catch {
-            return false
-        }
+        return saved.exportURL
     }
 
     func exportURL(for meeting: MeetingRecord) throws -> URL {
-        do {
-            let url = try diskStore().exportURL(for: meeting)
-            errorMessage = nil
-            return url
-        } catch {
-            errorMessage = "The meeting export could not be created: \(error.localizedDescription)"
-            throw error
-        }
-    }
-
-    func exportURLReportingError(for meeting: MeetingRecord) -> URL? {
-        do {
-            return try exportURL(for: meeting)
-        } catch {
-            return nil
-        }
+        try diskStore().exportURL(for: meeting)
     }
 
     /// Removes both durable representations of a meeting. Production files are
     /// moved to the Trash so an accidental deletion remains recoverable.
-    @discardableResult
-    func delete(_ meeting: MeetingRecord) -> Bool {
-        do {
-            let urls = try diskStore().fileURLs(for: meeting.id)
-
-            // Delete the indexable JSON last. If moving the Markdown export
-            // fails, the meeting remains visible and can be retried safely.
-            try discardFileIfPresent(at: urls.markdown)
-            try discardFileIfPresent(at: urls.json)
-            meetings.removeAll { $0.id == meeting.id }
-            errorMessage = nil
-            NotificationCenter.default.post(name: .yaprflowMeetingsChanged, object: meeting.id)
-            return true
-        } catch {
-            let message = error.localizedDescription
-            refresh()
-            errorMessage = message
-            return false
-        }
-    }
-
-    func clearError() {
-        errorMessage = nil
+    func delete(_ meeting: MeetingRecord) throws {
+        let urls = try diskStore().fileURLs(for: meeting.id)
+        try discardFileIfPresent(at: urls.markdown)
+        try discardFileIfPresent(at: urls.json)
+        NotificationCenter.default.post(name: .yaprflowMeetingsChanged, object: meeting.id)
     }
 
     func meetingsDirectory() throws -> URL {
@@ -151,12 +83,6 @@ final class MeetingStore: ObservableObject {
         )
     }
 
-    private func recoveryMessage(for issues: [MeetingStorageIssue]) -> String? {
-        guard !issues.isEmpty else { return nil }
-        let noun = issues.count == 1 ? "file was" : "files were"
-        return "\(issues.count) unreadable meeting \(noun) moved to the \(MeetingRecordDiskStore.recoveryDirectoryName) folder. Your other meetings are still available."
-    }
-
     static func runPersistenceSmokeTest() -> Bool {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("yaprflow-meeting-smoke-\(UUID().uuidString)", isDirectory: true)
@@ -171,13 +97,14 @@ final class MeetingStore: ObservableObject {
             )
             let meeting = MeetingRecord(title: "Smoke test", transcript: [segment])
             let markdownURL = try store.save(meeting)
-            store.refresh()
+            let records = try store.diskStore().load().meetings
             let jsonURL = directory.appendingPathComponent(meeting.id.uuidString).appendingPathExtension("json")
-            let persisted = store.meeting(id: meeting.id)?.transcript.first == segment
+            let persisted = records.first?.transcript.first == segment
                 && FileManager.default.fileExists(atPath: jsonURL.path)
                 && FileManager.default.fileExists(atPath: markdownURL.path)
-            guard persisted, store.delete(meeting) else { return false }
-            return store.meeting(id: meeting.id) == nil
+            guard persisted else { return false }
+            try store.delete(meeting)
+            return try store.diskStore().load().meetings.isEmpty
                 && !FileManager.default.fileExists(atPath: jsonURL.path)
                 && !FileManager.default.fileExists(atPath: markdownURL.path)
         } catch {

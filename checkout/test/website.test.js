@@ -129,3 +129,13 @@ test('the actual microphone entrypoint never requests permission while server av
     assert.equal(microphoneRequests, 0);
   }
 });
+
+test('the Mac product pages describe transcription, shortcuts and the Library', async () => {
+  const home = renderHome(await read('index.html'));
+  assert.match(home, /⌘M/);
+  assert.match(home, /Start Meeting/);
+  assert.match(home, /Library/);
+  for (const page of [home, await read('support.html'), await read('policies/index.html')]) {
+    assert.doesNotMatch(page, /AI Summary|Apple Intelligence|OpenRouter|Ollama|custom prompt|API key|AI summaries/i);
+  }
+});

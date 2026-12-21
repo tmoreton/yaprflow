@@ -11,8 +11,8 @@ generalize a capability from one platform to another.
 | Recognition runtime | FluidAudio 0.13.6 | FluidAudio 0.13.6 |
 | Language behavior | Automatic detection across 25 supported European languages; no language selector | Automatic detection across 25 supported European languages; no language selector |
 | Dictation | Global shortcut, live preview, clipboard copy, and local Markdown history | In-app microphone capture, clipboard copy, and up to 50 recent local results |
-| Meetings | Microphone and system audio, typed notes, templates, local JSON/Markdown records, and optional generated notes | Microphone only, typed notes, templates, and local JSON/Markdown records |
-| Generated text | Apple Intelligence on supported Macs, OpenAI, OpenRouter, or Ollama | Not currently available |
+| Meetings | Command-M, microphone and optional Mac audio, typed notes, pause and local JSON/Markdown records | Microphone only, typed notes and local JSON/Markdown records |
+| Saved text | Searchable Library, copy, Markdown export and older notes | Local history and meeting export |
 | Distribution | Free, signed and notarized direct download. A separate App Store target exists | App Store/TestFlight target |
 
 Both platforms process speech locally, bundle their speech and voice-activity

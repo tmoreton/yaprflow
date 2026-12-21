@@ -109,9 +109,16 @@ enum TranscriptionStatus: Equatable {
     case idle
     case preparing(String)
     case listening
+    case finishing
     case copied
     case pasted
     case error(String)
+}
+
+enum OverlayStyle: String, CaseIterable {
+    case phrase = "Last phrase"
+    case waveform = "Waveform"
+    case hidden = "Hidden"
 }
 
 @MainActor
@@ -129,6 +136,19 @@ final class AppState: ObservableObject {
     @Published var status: TranscriptionStatus = .idle
     @Published var audioLevel: Double = 0
     @Published var hotkey: HotkeyConfig = HotkeyConfig.load() ?? .defaultHotkey
+    @Published var meetingHotkey: HotkeyConfig = HotkeyConfig.loadMeeting() ?? .meetingNotesHotkey
+    @Published var shortcutError: String?
+    @Published var includeMacAudio = UserDefaults.standard.object(forKey: "yaprflow.meetingMacAudio") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(includeMacAudio, forKey: "yaprflow.meetingMacAudio") }
+    }
+    @Published var lastPhrase = ""
+    var longDictationURL: URL?
+    @Published var overlayStyle: OverlayStyle {
+        didSet {
+            UserDefaults.standard.set(overlayStyle.rawValue, forKey: "yaprflow.overlayStyle")
+            isDesktopPreviewEnabled = overlayStyle != .hidden
+        }
+    }
     @Published var isDesktopPreviewEnabled: Bool {
         didSet {
             if shouldPersistDesktopPreviewPreference {
@@ -156,9 +176,13 @@ final class AppState: ObservableObject {
 
     private init() {
         self.lastTranscript = UserDefaults.standard.string(forKey: Self.lastTranscriptKey) ?? ""
-        self.isDesktopPreviewEnabled = UserDefaults.standard.object(
+        let enabled = UserDefaults.standard.object(
             forKey: Self.desktopPreviewEnabledKey
         ) as? Bool ?? true
+        self.isDesktopPreviewEnabled = enabled
+        self.overlayStyle = enabled
+            ? (OverlayStyle(rawValue: UserDefaults.standard.string(forKey: "yaprflow.overlayStyle") ?? "") ?? .phrase)
+            : .hidden
         self.isAutoPasteEnabled = UserDefaults.standard.bool(forKey: Self.autoPasteEnabledKey)
         self.dictationMode = UserDefaults.standard.string(forKey: Self.dictationModeKey)
             .flatMap(DictationMode.init(rawValue:)) ?? .polished
@@ -195,12 +219,8 @@ final class AppState: ObservableObject {
             vocabularyReplacementCount: vocabularyReplacementCount,
             recordedAt: recordedAt
         )
-        TranscriptMetadataEnricher.shared.enqueue(
-            url: fileURL,
-            transcript: trimmed,
-            recordedAt: recordedAt,
-            automaticOutput: AIProviderSettings.shared.automaticDictationOutput
-        )
+        longDictationURL = fileURL
+        NotificationCenter.default.post(name: .yaprflowTranscriptArchiveChanged, object: fileURL)
     }
 
     func makeTranscriptProcessor(mode overrideMode: DictationMode? = nil) -> TranscriptProcessor {
@@ -211,7 +231,12 @@ final class AppState: ObservableObject {
     }
 
     func transcriptsDirectory() throws -> URL {
-        try Self.ensureTranscriptsDirectory()
+        if ProcessInfo.processInfo.arguments.contains("--smoke-test-meeting-notes") {
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("dictation-smoke-\(ProcessInfo.processInfo.processIdentifier)")
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+            return url
+        }
+        return try Self.ensureTranscriptsDirectory()
     }
 
     func vocabularyFileURL() throws -> URL {

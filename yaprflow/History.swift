@@ -1,98 +1,132 @@
-import Combine
 import Foundation
 
-struct TranscriptHistoryItem: Identifiable, Hashable {
-    let url: URL
-    let recordedAt: Date
-    let transcript: String
-    let generatedTitle: String?
-    let topic: String?
-    let generatedDescription: String?
-    let automaticOutput: String?
+nonisolated struct LibraryEntry: Identifiable, Hashable, Sendable {
+    let id: URL
+    let title: String
+    let date: Date
+    let meetingID: UUID?
+    var isMeeting: Bool { meetingID != nil }
+}
 
-    var id: URL { url }
-    var title: String {
-        generatedTitle ?? url.deletingPathExtension().lastPathComponent
-    }
+nonisolated enum LibraryDocument: Sendable {
+    case meeting(MeetingRecord)
+    case dictation(TranscriptArchiveDocument)
 
-    var dateDescription: String {
-        recordedAt.formatted(date: .abbreviated, time: .shortened)
-    }
-
-    var preview: String {
-        if let generatedDescription {
-            return generatedDescription
+    var text: String {
+        switch self {
+        case .meeting(let value): value.plainTranscript
+        case .dictation(let value): value.transcript
         }
+    }
 
-        let compact = transcript
-            .split(whereSeparator: \.isWhitespace)
-            .joined(separator: " ")
-        return compact.isEmpty ? "Empty transcript" : compact
+    var searchableText: String {
+        switch self {
+        case .meeting(let value):
+            [value.rawNotes, value.generatedNotes?.overview ?? "", value.plainTranscript].joined(separator: "\n")
+        case .dictation(let value):
+            [value.topic, value.generatedDescription, value.transcript].compactMap { $0 }.joined(separator: "\n")
+        }
     }
 }
 
-@MainActor
-final class TranscriptHistoryModel: ObservableObject {
-    @Published private(set) var items: [TranscriptHistoryItem] = []
-    @Published private(set) var errorMessage: String?
+/// Owns only sidebar metadata. Searches and reads run outside the main actor.
+/// Index entries are invalidated by atomic replacements as well as in-place edits.
+actor LibraryIndex {
+    private struct Cached {
+        let modified: Date?
+        let size: Int?
+        let entry: LibraryEntry
+    }
 
-    func refresh() {
-        do {
-            let directory = try AppState.shared.transcriptsDirectory()
-            let keys: Set<URLResourceKey> = [.isRegularFileKey]
-            let urls = try FileManager.default.contentsOfDirectory(
-                at: directory,
-                includingPropertiesForKeys: Array(keys),
-                options: [.skipsHiddenFiles]
-            )
+    private var cache: [URL: Cached] = [:]
 
-            items = urls.compactMap { url in
-                guard url.pathExtension.lowercased() == "md" else { return nil }
-                let values = try? url.resourceValues(forKeys: keys)
-                guard values?.isRegularFile != false else { return nil }
-                guard let document = try? TranscriptArchiveDocument.load(from: url) else { return nil }
-                return TranscriptHistoryItem(
-                    url: url,
-                    recordedAt: document.recordedAt,
-                    transcript: document.transcript,
-                    generatedTitle: document.generatedTitle,
-                    topic: document.topic,
-                    generatedDescription: document.generatedDescription,
-                    automaticOutput: document.automaticOutput
+    nonisolated private struct Header: Decodable {
+        let id: UUID
+        let title: String
+        let startedAt: Date
+    }
+
+    func scan(meetings: URL, dictations: URL, excluding: UUID?, changes: Set<URL>? = nil) throws -> ([LibraryEntry], Int) {
+        let keys: Set<URLResourceKey> = [.contentModificationDateKey, .fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey]
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        var next: [URL: Cached] = changes == nil ? [:] : cache
+        var issues = 0
+        for (directory, ext) in [(meetings, "json"), (dictations, "md")] {
+            let files: [URL]
+            // Directory enumeration may return a resolved parent such as
+            // /private/var while a save notification uses /var. Keep a single
+            // identity for both, even when the file has already been removed.
+            if let changes {
+                files = changes.compactMap { changed in
+                    guard changed.pathExtension.lowercased() == ext,
+                          changed.deletingLastPathComponent().resolvingSymlinksInPath() == directory.resolvingSymlinksInPath()
+                    else { return nil }
+                    let url = directory.appendingPathComponent(changed.lastPathComponent, isDirectory: false)
+                    next[url] = nil
+                    return FileManager.default.fileExists(atPath: url.path) ? url : nil
+                }
+            } else {
+                files = try FileManager.default.contentsOfDirectory(
+                    at: directory, includingPropertiesForKeys: Array(keys), options: [.skipsHiddenFiles]
                 )
             }
-            .sorted { $0.recordedAt > $1.recordedAt }
+            for file in files where file.pathExtension.lowercased() == ext {
+                try Task.checkCancellation()
+                let url = directory.appendingPathComponent(file.lastPathComponent, isDirectory: false)
+                do {
+                    let values = try file.resourceValues(forKeys: keys)
+                    guard values.isRegularFile == true, values.isSymbolicLink != true else { continue }
+                    if changes == nil, let known = cache[url], known.modified != nil,
+                       known.modified == values.contentModificationDate, known.size == values.fileSize {
+                        next[url] = known
+                        continue
+                    }
+                    let entry: LibraryEntry
+                    if ext == "json" {
+                        let header = try decoder.decode(Header.self, from: Data(contentsOf: url))
+                        entry = LibraryEntry(id: url, title: header.title, date: header.startedAt, meetingID: header.id)
+                    } else {
+                        let doc = try TranscriptArchiveDocument.load(from: url)
+                        let text = doc.transcript.prefix(80).split(whereSeparator: \.isWhitespace).joined(separator: " ")
+                        entry = LibraryEntry(id: url, title: doc.generatedTitle ?? (text.isEmpty ? "Dictation" : text),
+                                             date: doc.recordedAt, meetingID: nil)
+                    }
+                    next[url] = Cached(modified: values.contentModificationDate, size: values.fileSize, entry: entry)
+                } catch is DecodingError {
+                    _ = try? MeetingRecordDiskStore(directory: meetings).recoverIfCorrupt(url)
+                    issues += 1
+                } catch {
+                    issues += 1
+                }
+            }
+        }
+        cache = next
+        let items = next.values.map(\.entry).filter { excluding == nil || $0.meetingID != excluding }
+        return (items.sorted { $0.date > $1.date }, issues)
+    }
 
-            errorMessage = nil
-        } catch {
-            items = []
-            errorMessage = error.localizedDescription
+    func search(_ query: String, in entries: [LibraryEntry]) throws -> [LibraryEntry] {
+        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !term.isEmpty else { return entries }
+        return try entries.filter { entry in
+            try Task.checkCancellation()
+            return entry.title.localizedCaseInsensitiveContains(term)
+                || (try? read(entry).searchableText.localizedCaseInsensitiveContains(term)) == true
         }
     }
 
-    /// Moves a transcript archive to the Trash and updates the in-memory
-    /// library immediately. The Trash keeps accidental deletions recoverable.
-    @discardableResult
-    func delete(_ item: TranscriptHistoryItem) -> Bool {
-        do {
-            if FileManager.default.fileExists(atPath: item.url.path) {
-                var resultingURL: NSURL?
-                try FileManager.default.trashItem(
-                    at: item.url,
-                    resultingItemURL: &resultingURL
-                )
-            }
-            items.removeAll { $0.id == item.id }
-            errorMessage = nil
-            return true
-        } catch {
-            errorMessage = error.localizedDescription
-            return false
+    func recover(_ entry: LibraryEntry) throws -> MeetingStorageIssue? {
+        try MeetingRecordDiskStore(directory: entry.id.deletingLastPathComponent()).recoverIfCorrupt(entry.id)
+    }
+
+    func read(_ entry: LibraryEntry) throws -> LibraryDocument {
+        if entry.isMeeting {
+            let store = MeetingRecordDiskStore(directory: entry.id.deletingLastPathComponent())
+            let record = try store.read(entry.id)
+            guard record.id == entry.meetingID else { throw CocoaError(.fileReadCorruptFile) }
+            return .meeting(record)
         }
+        return .dictation(try TranscriptArchiveDocument.load(from: entry.id))
     }
-
-    func clearError() {
-        errorMessage = nil
-    }
-
 }

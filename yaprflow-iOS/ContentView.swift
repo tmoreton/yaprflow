@@ -200,40 +200,6 @@ struct ContentView: View {
                 .background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
                 .accessibilityLabel("Meeting title")
 
-            HStack {
-                Label("Notes format", systemImage: "rectangle.3.group")
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Menu {
-                    ForEach(MeetingTemplateCatalog.builtIns) { template in
-                        Button {
-                            meetings.draftTemplateID = template.id
-                        } label: {
-                            Label(
-                                template.name,
-                                systemImage: template.id == selectedMeetingTemplate.id
-                                    ? "checkmark"
-                                    : template.systemImage
-                            )
-                        }
-                    }
-                } label: {
-                    HStack(spacing: 6) {
-                        Text(selectedMeetingTemplate.name)
-                            .lineLimit(1)
-                        Image(systemName: "chevron.up.chevron.down")
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 10, height: 13)
-                    }
-                    .font(.system(size: 14, weight: .medium, design: .rounded))
-                }
-                .tint(.white)
-                .accessibilityLabel("Notes format, \(selectedMeetingTemplate.name)")
-            }
-            .font(.system(size: 14, weight: .medium, design: .rounded))
-            .padding(.horizontal, 12)
-
             ZStack(alignment: .topLeading) {
                 if meetings.draftNotes.isEmpty {
                     Text("Add notes while you talk…")
@@ -413,10 +379,6 @@ struct ContentView: View {
         case .quick: "Copies finished text to the clipboard"
         case .meeting: "Microphone only • Audio isn’t saved • Stored locally"
         }
-    }
-
-    private var selectedMeetingTemplate: MeetingTemplate {
-        MeetingTemplateCatalog.template(id: meetings.draftTemplateID)
     }
 
     private static func durationString(_ interval: TimeInterval) -> String {
@@ -608,16 +570,6 @@ private struct MobileMeetingDetailView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(meeting.startedAt.formatted(date: .long, time: .shortened))
                         .foregroundStyle(.secondary)
-                    HStack {
-                        Text("Notes format")
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Label(
-                            MeetingTemplateCatalog.template(id: meeting.templateID).name,
-                            systemImage: "rectangle.3.group"
-                        )
-                    }
-                    .font(.callout.weight(.medium))
                 }
 
                 if !meeting.rawNotes.isEmpty {

@@ -24,7 +24,7 @@
   <link rel="apple-touch-icon" href="/assets/brand/yaprflow-app-icon-1024.png">
   <link rel="canonical" href="https://yaprflow.com/">
   <script type="application/ld+json">
-    {"@context":"https://schema.org","@type":"SoftwareApplication","name":"Yaprflow","url":"https://yaprflow.com/","applicationCategory":"ProductivityApplication","operatingSystem":"macOS 14 or later","softwareVersion":"{{version}}","isAccessibleForFree":true,"sameAs":"https://github.com/tmoreton/yaprflow","downloadUrl":"https://yaprflow.com/api/download","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"Local voice dictation, private transcript history, and optional AI summaries and rewrites with your choice of provider.","creator":{"@type":"Person","name":"Tim Moreton"}}
+    {"@context":"https://schema.org","@type":"SoftwareApplication","name":"Yaprflow","url":"https://yaprflow.com/","applicationCategory":"ProductivityApplication","operatingSystem":"macOS 14 or later","softwareVersion":"{{version}}","isAccessibleForFree":true,"sameAs":"https://github.com/tmoreton/yaprflow","downloadUrl":"https://yaprflow.com/api/download","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"description":"On-device dictation and meeting transcription with typed notes and a searchable local Library.","creator":{"@type":"Person","name":"Tim Moreton"}}
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -949,7 +949,6 @@
       .hero-copy { font-size: 19px; }
       .section { padding: 68px 0; }
       .section-heading, .faq-layout .section-heading { font-size: 40px; }
-      .demo-bar { align-items: flex-start; flex-direction: column; }
       .demo-pane { padding: 24px 20px; }
       .live-transcriber-top { align-items: stretch; flex-direction: column; }
       .live-transcriber-actions { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
@@ -999,6 +998,11 @@
       .section { padding-block: 66px; }
       .browser-demo-disclosure .voice-teaser { padding: 20px 14px; }
       .footer-policy-links { justify-content: flex-start; }
+      .demo-bar { flex-wrap: wrap; gap: 10px; padding: 12px; }
+      .demo-tabs { flex: 1 0 100%; justify-content: space-between; }
+      .demo-tab { flex: 1; padding-inline: 5px; }
+      .window-controls { display: none; }
+      .workflow-tag { white-space: normal; }
       .example-content .demo-stage { box-shadow: 6px 6px 0 var(--ink); margin-right: 6px; }
       .about-grid { grid-template-columns: minmax(0, 1fr); }
       .about-grid > div { min-width: 0; }
@@ -1074,7 +1078,7 @@
 
     <div class="proof-rail" aria-label="Product promises">
       <div class="proof-rail-inner">
-        <span>No account</span><span>Unlimited words</span><span>Works offline</span><span>Local history</span><span>Your choice of AI</span>
+        <span>No account</span><span>Unlimited words</span><span>Works offline</span><span>Local history</span><span>Meeting transcripts</span>
       </div>
     </div>
 
@@ -1161,35 +1165,35 @@
           <article class="workflow">
             <span class="workflow-number">01</span>
             <h3>Dictate</h3>
-            <div class="workflow-copy"><p>Press one shortcut and talk. When you stop, clean text is waiting on your clipboard—ready for Mail, Slack, Notes, a browser, or the document you have been avoiding.</p><span class="workflow-tag">Replaces dictation apps</span></div>
+            <div class="workflow-copy"><p>Press one shortcut and talk. When you stop, clean text is waiting on your clipboard—ready for Mail, Slack, Notes, a browser, or the document you have been avoiding.</p><span class="workflow-tag">⌘T to dictate</span></div>
           </article>
           <article class="workflow">
             <span class="workflow-number">02</span>
             <h3>Clean up</h3>
-            <div class="workflow-copy"><p>Lose the “ums,” keep the meaning. Choose clean text for everyday writing or exact text when every word matters. Teach Yaprflow the names and terms you use all the time.</p><span class="workflow-tag">Replaces voice-note cleaners</span></div>
+            <div class="workflow-copy"><p>Keep the recognized words or tidy up punctuation. Add names and preferred spellings to your local vocabulary.</p><span class="workflow-tag">Local vocabulary</span></div>
           </article>
           <article class="workflow">
             <span class="workflow-number">03</span>
-            <h3>Rewrite</h3>
-            <div class="workflow-copy"><p>Use AI Summary and a custom prompt to turn a rough thought into a clear email, a tighter paragraph, or a structured note.</p><span class="workflow-tag">Replaces rewrite tools</span></div>
+            <h3>Meet</h3>
+            <div class="workflow-copy"><p>Press ⌘M to transcribe a meeting. The overlay shows the timer, the latest phrase and which audio sources are active.</p><span class="workflow-tag">Mic + Mac audio</span></div>
           </article>
           <article class="workflow">
             <span class="workflow-number">04</span>
-            <h3>Pull next steps</h3>
-            <div class="workflow-copy"><p>Ask your chosen AI model for the short version, the key points, or an action list with owners and deadlines when they were actually mentioned.</p><span class="workflow-tag">Replaces summary tools</span></div>
+            <h3>Take notes</h3>
+            <div class="workflow-copy"><p>Open Notes when you want to jot something down. Closing the editor keeps the meeting running. Press ⌘M again to save.</p><span class="workflow-tag">Typed notes</span></div>
           </article>
           <article class="workflow">
             <span class="workflow-number">05</span>
             <h3>Find it again</h3>
-            <div class="workflow-copy"><p>Every finished transcript is saved in a private local history. Browse it, copy it again, or open the plain-text file whenever the thought becomes useful later.</p><span class="workflow-tag">Replaces transcript organizers</span></div>
+            <div class="workflow-copy"><p>Every finished transcript is saved in a private local history. Browse it, copy it again, or open the plain-text file whenever the thought becomes useful later.</p><span class="workflow-tag">Local Library</span></div>
           </article>
         </div>
         <details class="example-disclosure">
           <summary>Explore example outputs</summary>
           <div class="example-content">
-        <p class="section-kicker">Messy input welcome</p>
-        <h2 class="section-heading">Ramble. Correct yourself. Keep going.</h2>
-        <p class="section-intro">Thoughts do not arrive as polished paragraphs. Yaprflow removes filler, keeps your corrections, and turns the way you actually speak into something useful.</p>
+        <p class="section-kicker">Dictation and meetings</p>
+        <h2 class="section-heading">From speech to saved text.</h2>
+        <p class="section-intro">Copy a quick thought, follow a conversation, or find the words again later.</p>
 
         <div class="demo-stage">
           <div class="demo-bar">
@@ -1197,7 +1201,7 @@
             <span class="demo-mode">Three ways to use your words</span>
             <div class="demo-tabs" role="tablist" aria-label="Preview workflow">
               <button class="demo-tab" type="button" role="tab" aria-selected="true" data-demo="dictate">Speak</button>
-              <button class="demo-tab" type="button" role="tab" aria-selected="false" data-demo="transform">Clean up</button>
+              <button class="demo-tab" type="button" role="tab" aria-selected="false" data-demo="meeting">Meeting</button>
               <button class="demo-tab" type="button" role="tab" aria-selected="false" data-demo="history">Reuse</button>
             </div>
           </div>
@@ -1208,7 +1212,7 @@
               <div class="waveform" aria-hidden="true">
                 <span style="--h:22px;--d:-.1s"></span><span style="--h:42px;--d:-.4s"></span><span style="--h:30px;--d:-.8s"></span><span style="--h:47px;--d:-.2s"></span><span style="--h:25px;--d:-.6s"></span><span style="--h:38px;--d:-.3s"></span><span style="--h:18px;--d:-.7s"></span><span style="--h:44px;--d:-.5s"></span><span style="--h:29px;--d:-.15s"></span><span style="--h:36px;--d:-.65s"></span><span style="--h:21px;--d:-.9s"></span><span style="--h:40px;--d:-.35s"></span>
               </div>
-              <p class="raw-copy" id="demo-raw">Hey, um, tell Maya the launch is Friday—actually, Monday—and ask Luis to send the revised numbers by, sorry, by Thursday.</p>
+              <p class="raw-copy" id="demo-raw">The launch is Monday. Please send the revised numbers by Thursday.</p>
             </div>
 
             <div class="demo-arrow" aria-hidden="true">
@@ -1219,9 +1223,8 @@
               <div class="demo-label"><span id="demo-output-label">Clean result</span><span id="demo-output-status">Private</span></div>
               <h3 class="output-title" id="demo-title">Ready to paste anywhere</h3>
               <ul class="output-list" id="demo-list">
-                <li>Tell Maya the launch is Monday.</li>
-                <li>Ask Luis to send the revised numbers by Thursday.</li>
-                <li>Copy it once. Paste it wherever you need it.</li>
+                <li>The launch is Monday.</li>
+                <li>Please send the revised numbers by Thursday.</li>
               </ul>
             </div>
           </div>
@@ -1254,7 +1257,7 @@
         <div class="open-source-note">
           <h3>Explore the source code.</h3>
           <div>
-            <p>The Mac app transcribes audio locally and discards it after transcription. Your history stays on your Mac. Apple Intelligence provides on-device AI on supported Macs. Choosing a cloud AI provider sends selected text and prompts directly to that provider. Limited usage telemetry is on by default and can be turned off. It never includes your audio, transcripts, or prompts. <a href="/policies/#privacy">Read our privacy policy</a>.</p>
+            <p>The Mac app processes speech locally and discards the audio after transcription. Your Library stays on your Mac.</p>
             <p>See how Yaprflow handles your audio in the <a href="https://github.com/tmoreton/yaprflow" target="_blank" rel="noopener noreferrer">public source code on GitHub</a>. You can use, modify and share the code for noncommercial purposes under the <a href="https://github.com/tmoreton/yaprflow/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">PolyForm Noncommercial license</a>.</p>
             <div class="engine-list" aria-label="Privacy highlights"><span>No Yaprflow account</span><span>No audio uploads</span><span>Works without Wi-Fi</span><span>No tracking your words</span></div>
           </div>
@@ -1269,8 +1272,8 @@
           <h2 class="section-heading">Your meeting, in writing.</h2>
         </div>
         <div class="about-story">
-          <p>Open Meeting Notes from the menu bar. Yaprflow transcribes your microphone and Mac audio as separate speakers. You can type notes alongside the transcript.</p>
-          <p>After the meeting, use your chosen AI provider to draft a follow-up or list next steps. Jump back to the transcript to check each point.</p>
+          <p>Press <kbd>⌘M</kbd> or choose Start Meeting from the menu bar. On first use, confirm your microphone and Mac audio or choose Microphone Only. Let participants know before recording.</p>
+          <p>The transcript labels your microphone as Me and Mac audio as Them. Press <kbd>⌘M</kbd> again to save the transcript and any notes to your Library.</p>
           <div class="about-signoff"><span>Bot-free meetings</span><span>Local transcripts</span><span>Markdown export</span></div>
         </div>
       </div>
@@ -1306,19 +1309,19 @@
         <div class="faq-list">
           <details>
             <summary>Will it work right away on my Mac?</summary>
-            <p>Install it on a Mac running macOS 14 or later and allow microphone access. Dictation runs locally with no AI account needed. For AI Summary, use Apple Intelligence on an eligible Mac with macOS 26 or later, or choose OpenAI, OpenRouter, or an installed Ollama model in Settings.</p>
+            <p>Install it on a Mac running macOS 14 or later and allow microphone access. The speech model is included. Give it a moment to prepare on first launch.</p>
           </details>
           <details>
             <summary>Is Yaprflow free?</summary>
-            <p>Yes. You can <a href="/api/download">download the full Mac app</a> without signing up or entering a card. Dictation, meeting transcripts and local history are free. If you connect a cloud AI provider, it may charge your account separately.</p>
+            <p>Yes. You can <a href="/api/download">download the full Mac app</a> without signing up or entering a card. Dictation, meeting transcripts and local history are free.</p>
           </details>
           <details>
             <summary>Is it really unlimited?</summary>
-            <p>Yes. Local dictation has no daily, weekly, or monthly word allowance and no Yaprflow usage-based billing. Processing speed and available storage depend on your Mac. Optional external AI providers have their own terms and charges.</p>
+            <p>Yes. Local dictation has no daily, weekly, or monthly word allowance and no Yaprflow usage-based billing. Processing speed and available storage depend on your Mac.</p>
           </details>
           <details>
             <summary>I already have Yaprflow. Do I need to reinstall?</summary>
-            <p>Keep using your app. To check for a new version, choose Check Now in Settings under Updates. If your version has no updater, use the <a href="#download">install guide</a>. You can download again at any time.</p>
+            <p>Keep using your app. To check for a new version, choose Check Now in Settings under About. If your version has no updater, use the <a href="#download">install guide</a>. You can download again at any time.</p>
           </details>
           <details>
             <summary>How does dictation work?</summary>
@@ -1330,15 +1333,15 @@
           </details>
           <details>
             <summary>Does my voice leave my Mac?</summary>
-            <p>Dictation audio is processed locally and discarded after transcription. History stays on your Mac. If you choose OpenAI or OpenRouter for AI Summary, selected text and prompts go directly to that provider. The optional microphone demo on this website uses cloud transcription. <a href="/policies/#browser-demo">Read the browser-demo disclosure</a> before trying it.</p>
+            <p>Dictation audio is processed locally and discarded after transcription. History stays on your Mac. The optional microphone demo on this website uses cloud transcription. <a href="/policies/#browser-demo">Read the browser-demo disclosure</a> before trying it.</p>
           </details>
           <details>
-            <summary>Are there separate AI or token charges?</summary>
-            <p>There are no extra charges for Yaprflow’s local dictation. Apple Intelligence uses on-device models on supported Macs. OpenAI, OpenRouter and Ollama are optional. Cloud providers may bill your own account. Your API key stays in your Mac Keychain.</p>
+            <summary>Does a long dictation become a meeting?</summary>
+            <p>No. Dictation uses your microphone for as long as you need it. To add Mac audio, press Command-M and confirm. The words you already dictated become a note. Mac audio starts at that point.</p>
           </details>
           <details>
             <summary>What can it do with a finished transcript?</summary>
-            <p>Use clean or exact dictation modes, then run AI Summary with your own prompt to rewrite, summarize, structure, or pull out action items. AI features depend on your chosen provider. Save the transcript on your Mac and find it again later.</p>
+            <p>Search the Library, copy a transcript or reveal the Markdown file in Finder. You can edit a meeting title and your own notes, or save a dictation as a meeting.</p>
           </details>
 
         </div>
@@ -1397,13 +1400,13 @@
     const demos = {
       dictate: {
         inputLabel: 'Your voice', status: 'Listening', outputLabel: 'Clean result', outputStatus: 'Private', title: 'Ready to paste anywhere',
-        raw: 'Hey, um, tell Maya the launch is Friday—actually, Monday—and ask Luis to send the revised numbers by, sorry, by Thursday.',
-        items: ['Tell Maya the launch is Monday.', 'Ask Luis to send the revised numbers by Thursday.', 'Copy it once. Paste it wherever you need it.']
+        raw: 'The launch is Monday. Please send the revised numbers by Thursday.',
+        items: ['The launch is Monday.', 'Please send the revised numbers by Thursday.']
       },
-      transform: {
-        inputLabel: 'Your rough thought', status: 'Cleanup requested', outputLabel: 'Useful next steps', outputStatus: 'You stay in control', title: 'Client launch priorities',
-        raw: 'For the client launch, I need to move the review to Tuesday, send Maya the revised numbers, and ask Luis to shorten the onboarding copy.',
-        items: ['Move the client review to Tuesday.', 'Send Maya the revised numbers.', 'Ask Luis to shorten the onboarding copy.']
+      meeting: {
+        inputLabel: 'Mic + Mac audio', status: 'Meeting', outputLabel: 'Transcript', outputStatus: 'Saved on your Mac', title: 'Client review',
+        raw: 'Could we move the review to Thursday? That works for me. I’ll send a calendar invite.',
+        items: ['00:04  Them — Could we move the review to Thursday?', '00:09  Me — That works for me. I’ll send a calendar invite.']
       },
       history: {
         inputLabel: 'Something you said earlier', status: 'Saved automatically', outputLabel: 'Private history', outputStatus: 'Stored on your Mac', title: 'Client launch notes',

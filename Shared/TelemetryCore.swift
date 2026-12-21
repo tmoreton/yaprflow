@@ -74,11 +74,6 @@ enum TelemetryFailure: String, Sendable {
     case audioOverrun = "audio_overrun"
     case noSpeech = "no_speech"
     case microphoneChanged = "microphone_changed"
-    case provider
-    case authentication
-    case rateLimit = "rate_limit"
-    case network
-    case invalidResponse = "invalid_response"
     case other
 }
 
@@ -89,10 +84,6 @@ enum TelemetryEvent: Sendable {
     case dictationStarted
     case dictationCompleted(durationSeconds: Double)
     case dictationFailed(TelemetryFailure)
-    case aiSummaryStarted(AIProviderKind)
-    case aiSummaryCompleted(AIProviderKind)
-    case aiSummaryFailed(AIProviderKind, TelemetryFailure)
-    case archiveTitleFailed(AIProviderKind)
     case feedbackDraftOpened
 
     var name: String {
@@ -103,10 +94,6 @@ enum TelemetryEvent: Sendable {
         case .dictationStarted: "dictation_started"
         case .dictationCompleted: "dictation_completed"
         case .dictationFailed: "dictation_failed"
-        case .aiSummaryStarted: "ai_summary_started"
-        case .aiSummaryCompleted: "ai_summary_completed"
-        case .aiSummaryFailed: "ai_summary_failed"
-        case .archiveTitleFailed: "archive_title_failed"
         case .feedbackDraftOpened: "feedback_draft_opened"
         }
     }
@@ -121,11 +108,6 @@ enum TelemetryEvent: Sendable {
             ["duration": Self.durationBucket(seconds)]
         case let .dictationFailed(reason):
             ["reason": reason.rawValue]
-        case let .aiSummaryStarted(provider), let .aiSummaryCompleted(provider),
-             let .archiveTitleFailed(provider):
-            ["provider": provider.rawValue]
-        case let .aiSummaryFailed(provider, reason):
-            ["provider": provider.rawValue, "reason": reason.rawValue]
         }
     }
 

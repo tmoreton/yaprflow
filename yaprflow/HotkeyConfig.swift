@@ -18,9 +18,16 @@ struct HotkeyConfig: Codable, Equatable {
 
     private static let defaultsKey = "yaprflow.hotkey.v1"
 
-    func save() {
+    private static let meetingKey = "yaprflow.meetingHotkey.v1"
+
+    static func loadMeeting() -> HotkeyConfig? {
+        guard let data = UserDefaults.standard.data(forKey: meetingKey) else { return nil }
+        return try? JSONDecoder().decode(HotkeyConfig.self, from: data)
+    }
+
+    func save(meeting: Bool = false) {
         guard let data = try? JSONEncoder().encode(self) else { return }
-        UserDefaults.standard.set(data, forKey: Self.defaultsKey)
+        UserDefaults.standard.set(data, forKey: meeting ? Self.meetingKey : Self.defaultsKey)
     }
 
     static func load() -> HotkeyConfig? {

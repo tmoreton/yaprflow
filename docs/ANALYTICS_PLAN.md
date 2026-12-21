@@ -18,13 +18,11 @@ events on disk.
 | `dictation_started` | None |
 | `dictation_completed` | Recording duration range |
 | `dictation_failed` | Fixed reason category |
-| `ai_summary_started`, `ai_summary_completed`, `ai_summary_failed` | AI provider used for meeting notes or transcript tools; failures also have a fixed reason category. Event names remain stable for dashboard continuity. |
-| `archive_title_failed` | Provider |
 | `feedback_draft_opened` | None |
 
 Every event has the app version and build, macOS major and minor version, a
 generic `Mac` device label, and the short-lived session ID. The event API does
-not accept arbitrary transcript, prompt, feedback, error, app-name, or audio
+not accept arbitrary transcript, feedback, error, app-name, or audio
 fields. Recording duration is bucketed. The app never sends raw error messages.
 
 The dashboard can show launches, anonymous sessions, feature counts, dictation

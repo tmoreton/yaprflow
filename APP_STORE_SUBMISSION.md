@@ -85,24 +85,16 @@ Neither TestFlight artifact was uploaded.
 - **Privacy policy URL:** https://yaprflow.com/policies/#privacy
 - **Keywords:** dictation,voice,text,transcription,offline,private,speech,productivity
 
-### Draft What's New in Version 5.2.0
+### Draft What's New in Version 5.3
 
-Yaprflow now separates Dictation from Meeting Notes. Dictation
-turns speech into clipboard text from a global shortcut. Command-M opens a
-cleaner, more focused Meeting Notes workspace for capturing
-microphone and Mac audio without a meeting bot, combines the local transcript
-with typed notes and meeting templates, and creates editable structured notes
-with evidence links. This release also adds meeting templates, local meeting
-search, selected-meeting questions, a simpler Ask experience, a cleaner mode-first
-menu, and a unified flat-red app icon across Mac, iPhone, and iPad.
-
-Use this text when 5.2.0 is submitted as an update to a version that reached
-Ready for Distribution. App Store Connect may not show or require the field if
-the pending 4.0.14 version is withdrawn before its first release.
+Press Command-M to start and stop a meeting. Follow the latest phrase from
+the recording overlay or open Notes to type. Search both dictations and
+meetings in the Library. Automatic summaries, rewrites and provider settings
+have been removed. Existing saved text remains available.
 
 ### Description
 
-Yaprflow is private voice dictation and optional AI productivity for your Mac.
+Yaprflow is on-device dictation and meeting transcription for your Mac.
 Press Command-T, speak naturally, press Command-T again, and paste clean text
 into any app.
 
@@ -111,7 +103,7 @@ Core ML model, with Core ML also used for voice activity detection. The complete
 included with Yaprflow, so audio and transcripts do not need to leave the Mac.
 There is no Yaprflow account, subscription, advertising, or cross-app tracking.
 Limited usage and fixed-category error telemetry is enabled by default and can
-be turned off in Settings. It never includes audio, transcripts, prompts,
+be turned off in Settings. It never includes audio, transcripts,
 vocabulary, feedback messages, or a persistent device identifier.
 
 Features:
@@ -124,16 +116,10 @@ Features:
 - Correct names, acronyms, and preferred spellings with a local vocabulary.
 - Automatically detect 25 supported European languages with the bundled
   Parakeet speech model.
-- Summarize, restructure, or rewrite transcripts with Apple Intelligence on
-  supported Macs, your own OpenAI or OpenRouter API key, or Ollama on your Mac.
-- Generate local titles, topics, and descriptions for transcript history on
-  supported Macs; automatic titles with another provider require opt-in.
+- Start and stop meetings with Command-M. Pause or open Notes from the overlay.
+- Search saved dictations and meetings together in the Library.
 
-Yaprflow requires macOS 14 Sonoma or later. Apple Intelligence features require
-a compatible Mac with Apple Intelligence enabled and macOS 26 or later.
-OpenAI and OpenRouter requests send selected transcript text and prompts to
-the provider. Ollama runs through its local service; Ollama cloud models may
-send requests to Ollama's service.
+Yaprflow requires macOS 14 Sonoma or later.
 
 Yaprflow never retains raw meeting recordings. On Mac, Meeting Notes can
 capture microphone and system audio after the user explicitly starts a meeting
@@ -162,7 +148,7 @@ finished text is ready to paste into any app. Yaprflow keeps up to 50 recent
 results locally so you can recover something you dictated earlier.
 
 In-person Meeting is a clean workspace for conversations happening around your
-device. Add a title, choose a template, type notes, and capture a live local
+device. Add a title, type notes, and capture a live local
 transcript. Finished meetings are saved as JSON and Markdown in the app's local
 container and can be copied or shared when you choose.
 
@@ -170,7 +156,7 @@ Features:
 
 - Local speech recognition with the complete model included in the app.
 - Quick voice-to-text capture with automatic clipboard copy.
-- Microphone-only in-person meeting capture with typed notes and templates.
+- Microphone-only in-person meeting capture with typed notes.
 - Local meeting library with readable Markdown export.
 - Automatic detection across 25 supported European languages.
 - No account, subscription, advertising, or cross-app tracking.
@@ -201,20 +187,14 @@ iOS app does not capture other-app audio.
 
 ## App privacy answers
 
-- **Data collected:** The Mac privacy manifest now declares user content and
-  usage data linked to the provider account for optional cloud AI. Reassess the
-  App Store Connect answers against the selected providers and their retention
-  policies before submitting a build with this feature.
+- **Data collected:** The Mac manifest declares unlinked usage data for
+  analytics. The switch in Settings → Privacy controls usage counts. The
+  installed app does not transmit transcript text or recordings.
 - **Tracking:** No.
 - **Privacy manifest:** Included in each target's application bundle.
 
 The app processes microphone audio on-device, stores transcripts and settings
-only in its sandboxed container, and does not transmit user data to the
-developer. Optional Mac AI features use Apple's on-device Foundation Models
-framework by default. Users can choose OpenAI or OpenRouter with their own
-Keychain-stored API key, or Ollama locally; the selected transcript and prompt
-are sent to a cloud provider when the user runs AI Summary, and automatic
-titles with another provider require separate opt-in. Apple separately
+in its sandboxed container, and keeps audio and text local. Apple separately
 processes App Store purchase and Apple Account
 information under Apple's terms; Yaprflow does not receive payment-card data.
 
@@ -284,7 +264,7 @@ To test the main flow:
 3. Click the waveform icon in the menu bar, or press Command-T.
 4. Speak a sentence, then press Command-T again.
 5. The finished text is copied to the clipboard and saved locally.
-6. Open Meeting Notes and select the saved dictation in the sidebar.
+6. Open Library and select the saved dictation in the sidebar.
 
 The complete speech model is bundled with the app; no runtime model download is
 required. Yaprflow begins preparing the recognizer in the background at launch.
@@ -292,10 +272,8 @@ Recording before that finishes—or after the speech recognizer is released
 following five idle minutes or memory pressure—can take longer while the local
 runtimes initialize it again.
 
-AI Summary is optional. Its default Apple Intelligence provider requires
-macOS 26, a supported Mac, and Apple Intelligence enabled in System Settings.
-Reviewers can also select OpenAI or OpenRouter using their own key, or an
-installed Ollama model. They can evaluate core dictation without an AI provider.
+To test a meeting, press Command-M. Confirm the sources and allow access.
+Press Command-M again and open Library to review the transcript and notes.
 
 ## macOS 5.0.0 checklist
 
@@ -382,10 +360,9 @@ the target now bundles a privacy manifest plus third-party acknowledgements.
 
 The iOS release exposes two explicit modes. Dictation copies local
 speech-to-text results to the clipboard and retains up to 50 recent results.
-In-person Meeting uses only the device microphone, accepts typed notes and a
-shared template, and saves local JSON plus Markdown using the same
-`MeetingRecord` schema as Mac. It does not capture other-app audio or run Mac AI
-providers, and there is no cross-device sync in 1.0.
+In-person Meeting uses the device microphone, accepts typed notes, and saves
+local JSON and Markdown with the same meeting schema as Mac. It does not
+capture other apps or sync across devices.
 
 Distribution is not yet ready until these external steps are complete:
 
@@ -441,7 +418,7 @@ Before releasing, verify the signature transition empirically:
    public Developer ID builds from the download-based generation (at least
    3.0.0) and the final legacy generation (4.0.14).
 2. Create transcript history, vocabulary entries, shortcut/settings changes,
-   and an AI prompt.
+   and a meeting with typed notes.
 3. Replace the app with the signed Mac App Store 5.0.0 build without deleting
    its container.
 4. Confirm every local item remains readable and new transcripts append

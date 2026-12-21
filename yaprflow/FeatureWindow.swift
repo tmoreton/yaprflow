@@ -63,6 +63,7 @@ final class FeatureWindowController: NSObject, NSWindowDelegate {
     private let minimumSize: NSSize
     private let usesTransparentTitlebar: Bool
     private let makeContent: () -> AnyView
+    private let onClose: () -> Void
     private var window: NSWindow?
 
     init<Content: View>(
@@ -70,9 +71,11 @@ final class FeatureWindowController: NSObject, NSWindowDelegate {
         contentSize: NSSize,
         minimumSize: NSSize,
         usesTransparentTitlebar: Bool = true,
+        onClose: @escaping () -> Void = {},
         @ViewBuilder content: @escaping () -> Content
     ) {
         self.title = title
+        self.onClose = onClose
         self.contentSize = contentSize
         self.minimumSize = minimumSize
         self.usesTransparentTitlebar = usesTransparentTitlebar
@@ -103,6 +106,8 @@ final class FeatureWindowController: NSObject, NSWindowDelegate {
         present(newWindow)
     }
 
+    func close() { window?.close() }
+
     var isVisibleForSmokeTest: Bool { window?.isVisible == true }
     var isKeyForSmokeTest: Bool { window?.isKeyWindow == true }
 
@@ -113,9 +118,10 @@ final class FeatureWindowController: NSObject, NSWindowDelegate {
         window.orderFrontRegardless()
     }
 
-    nonisolated func windowWillClose(_ notification: Notification) {
+    func windowWillClose(_ notification: Notification) {
+        onClose()
+        window = nil
         Task { @MainActor in
-            self.window = nil
             await Task.yield()
 
             let hasAnotherVisibleWindow = NSApp.windows.contains { candidate in

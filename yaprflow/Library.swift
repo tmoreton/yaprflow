@@ -3,643 +3,361 @@ import Combine
 import SwiftUI
 
 @MainActor
-private final class MeetingMemoryModel: ObservableObject {
-    @Published var answer = ""
-    @Published private(set) var isRunning = false
-    @Published private(set) var progressMessage: String?
-    @Published var errorMessage: String?
-    @Published private(set) var evidenceHits: [MeetingSearchHit] = []
-    private var generationID = UUID()
+private final class LibraryNavigation: ObservableObject {
+    static let shared = LibraryNavigation()
+    @Published var requestedURL: URL?
+    @Published var requestedMeeting: UUID?
+    @Published var revision = 0
+    var lastSelection: URL?
 
-    func generateSummary(
-        for meeting: MeetingRecord,
-        completion: @escaping (MeetingGeneratedNotes) -> Void
-    ) {
-        guard !meeting.transcript.isEmpty, !isRunning else { return }
-        let requestID = UUID()
-        generationID = requestID
-        isRunning = true
-        answer = ""
-        errorMessage = nil
-        evidenceHits = []
-        Task { [weak self] in
-            guard let self else { return }
-            defer {
-                if self.generationID == requestID {
-                    self.isRunning = false
-                    self.progressMessage = nil
-                }
-            }
-            do {
-                let notes = try await MeetingAIService.generateNotes(
-                    for: meeting,
-                    progress: { message in
-                        guard self.generationID == requestID else { return }
-                        self.progressMessage = message
-                    }
-                )
-                guard self.generationID == requestID else { return }
-                completion(notes)
-            } catch {
-                guard self.generationID == requestID else { return }
-                errorMessage = error.localizedDescription
-            }
-        }
-    }
-
-    func ask(question: String, meeting: MeetingRecord) {
-        let trimmed = question.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, !isRunning else { return }
-        let requestID = UUID()
-        generationID = requestID
-        isRunning = true
-        answer = ""
-        errorMessage = nil
-        evidenceHits = []
-        Task { [weak self] in
-            guard let self else { return }
-            defer {
-                if self.generationID == requestID {
-                    self.isRunning = false
-                    self.progressMessage = nil
-                }
-            }
-            do {
-                let generatedAnswer = try await MeetingAIService.answer(
-                    question: trimmed,
-                    meeting: meeting,
-                    progress: { message in
-                        guard self.generationID == requestID else { return }
-                        self.progressMessage = message
-                    }
-                )
-                guard self.generationID == requestID else { return }
-                answer = generatedAnswer
-                evidenceHits = Self.citedEvidence(in: generatedAnswer, meeting: meeting)
-            } catch {
-                guard self.generationID == requestID else { return }
-                errorMessage = error.localizedDescription
-            }
-        }
-    }
-
-    private static func citedEvidence(
-        in answer: String,
-        meeting: MeetingRecord
-    ) -> [MeetingSearchHit] {
-        var hits: [MeetingSearchHit] = []
-        for segment in meeting.transcript where answer.contains(segment.id.uuidString) {
-            hits.append(MeetingSearchHit(
-                meetingID: meeting.id,
-                segmentID: segment.id,
-                title: meeting.title,
-                excerpt: "\(segment.displaySpeaker): \(segment.text)"
-            ))
-        }
-        if answer.contains("[meeting:\(meeting.id.uuidString)]") {
-            hits.append(MeetingSearchHit(
-                meetingID: meeting.id,
-                segmentID: nil,
-                title: meeting.title,
-                excerpt: meeting.rawNotes
-            ))
-        }
-        return Array(hits.prefix(12))
+    func open(meeting: UUID?, dictation: URL?) {
+        requestedMeeting = meeting
+        requestedURL = dictation
+        revision += 1
     }
 }
 
-struct MeetingAskPanel: View {
-    @StateObject private var ai = TranscriptAIModel()
-    @StateObject private var memory = MeetingMemoryModel()
-    @State private var isExpanded = false
-    @State private var question = ""
-
-    let meeting: MeetingRecord
-    let onOpenEvidence: (UUID?) -> Void
-    let onSummaryGenerated: (MeetingGeneratedNotes) -> Void
-    let onSelectOutput: (String) -> Void
-    let onOpenSettings: () -> Void
-
-    init(
-        meeting: MeetingRecord,
-        onOpenEvidence: @escaping (UUID?) -> Void,
-        onSummaryGenerated: @escaping (MeetingGeneratedNotes) -> Void,
-        onSelectOutput: @escaping (String) -> Void,
-        onOpenSettings: @escaping () -> Void
-    ) {
-        self.meeting = meeting
-        self.onOpenEvidence = onOpenEvidence
-        self.onSummaryGenerated = onSummaryGenerated
-        self.onSelectOutput = onSelectOutput
-        self.onOpenSettings = onOpenSettings
-        _isExpanded = State(initialValue: meeting.generatedNotes == nil)
+struct LibraryView: View {
+    @ObservedObject private var navigation = LibraryNavigation.shared
+    @State private var index = LibraryIndex()
+    @State private var entries: [LibraryEntry] = []
+    @State private var results: [LibraryEntry] = []
+    @State private var selected: URL?
+    @State private var search = ""
+    @State private var document: LibraryDocument?
+    @State private var loading = true
+    @State private var notice: String?
+    @State private var documentURL: URL?
+    @State private var deleting: LibraryDocument?
+    @State private var confirmDelete = false
+    @State private var pendingChanges: Set<URL>?
+    @State private var readRevision = 0
+    private struct Selection: Equatable {
+        let url: URL?
+        let revision: Int
     }
+    @State private var editing: MeetingRecord?
+    @State private var copied = false
+    @State private var version = 0
+    @State private var resultVersion = 0
+
+    private var current: LibraryEntry? { results.first { $0.id == selected } }
 
     var body: some View {
-        VStack(spacing: 0) {
-            Button {
-                withAnimation(.easeInOut(duration: 0.16)) {
-                    isExpanded.toggle()
-                }
-            } label: {
-                HStack(spacing: 9) {
-                    Image(systemName: "sparkles")
-                        .foregroundStyle(.purple)
-                    Text("Meeting tools")
-                        .font(.callout.weight(.medium))
-                    Spacer()
-                    Image(systemName: isExpanded ? "chevron.down" : "chevron.right")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                }
-                .padding(.horizontal, 16)
-                .frame(height: 44)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-
-            if isExpanded {
+        HSplitView {
+            VStack(spacing: 8) {
+                TextField("Search Library", text: $search)
+                    .textFieldStyle(.roundedBorder)
+                    .padding(.horizontal, 10)
+                    .padding(.top, 12)
+                sidebar
                 Divider()
-                VStack(alignment: .leading, spacing: 9) {
-                    HStack(spacing: 8) {
-                        Menu {
-                            ForEach(MeetingTemplateCatalog.builtIns) { template in
-                                Button {
-                                    onSelectOutput(template.id)
-                                } label: {
-                                    Label(template.name, systemImage: template.systemImage)
+                HStack {
+                    Button { SettingsWindowController.show() } label: {
+                        Label("Settings", systemImage: "gearshape")
+                    }
+                    .buttonStyle(.plain)
+                    .keyboardShortcut(",", modifiers: .command)
+                    Spacer()
+                }.padding(.horizontal, 14).padding(.bottom, 12)
+            }.frame(minWidth: 200, idealWidth: 244, maxWidth: 276)
+            VStack(alignment: .leading, spacing: 0) {
+                if let notice {
+                    HStack {
+                        Text(notice).font(.callout).textSelection(.enabled)
+                        Spacer()
+                        Button("Dismiss") { self.notice = nil }
+                    }.padding()
+                }
+                if let current, let document, current.id == documentURL {
+                    detail(current, document)
+                } else if loading || (current != nil && notice == nil) {
+                    ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    ContentUnavailableView(
+                        search.isEmpty ? "Your Library" : "No matches",
+                        systemImage: search.isEmpty ? "books.vertical" : "magnifyingglass",
+                        description: Text(search.isEmpty
+                            ? "Finished dictations and meetings appear here."
+                            : "Try another name or phrase.")
+                    )
+                }
+            }.frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .frame(minWidth: 640, minHeight: 400)
+        .task(id: version) { await scan() }
+        .task(id: resultVersion) { await filter() }
+        .task(id: Selection(url: selected, revision: readRevision)) { await readSelection() }
+        .onChange(of: search) { resultVersion += 1 }
+        .onChange(of: navigation.revision) {
+            if navigation.requestedMeeting != nil || navigation.requestedURL != nil { search = "" }
+            reload()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .yaprflowMeetingsChanged)) { note in
+            guard let id = note.object as? UUID,
+                  let folder = try? MeetingStore.shared.meetingsDirectory() else { return reload() }
+            reload(folder.appendingPathComponent(id.uuidString).appendingPathExtension("json"))
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .yaprflowTranscriptArchiveChanged)) {
+            reload($0.object as? URL)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            if editing == nil { reload() }
+        }
+        .confirmationDialog("Move this item to the Trash?", isPresented: $confirmDelete) {
+            Button("Move to Trash", role: .destructive) { deleteSelection() }
+            Button("Cancel", role: .cancel) { deleting = nil }
+        }
+        .sheet(item: $editing) { record in
+            MeetingEditor(meeting: record) { saved in
+                try MeetingStore.shared.save(saved)
+                navigation.open(meeting: saved.id, dictation: nil)
+                editing = nil
+            }
+        }
+    }
+
+    private var sidebar: some View {
+        ScrollViewReader { scroll in
+            ScrollView {
+                LazyVStack(spacing: 2) {
+                    ForEach(results) { entry in
+                        Button { selected = entry.id } label: {
+                            HStack(spacing: 9) {
+                                Image(systemName: entry.isMeeting ? "person.2.fill" : "mic.fill")
+                                    .frame(width: 20).accessibilityHidden(true)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(entry.title).fontWeight(.medium).lineLimit(1)
+                                    Text(entry.date.formatted(date: .abbreviated, time: .shortened))
+                                        .font(.caption).foregroundStyle(.secondary)
                                 }
+                                Spacer(minLength: 0)
                             }
-                        } label: {
-                            Label(output.name, systemImage: output.systemImage)
-                        }
-                        .menuStyle(.borderlessButton)
-                        .accessibilityLabel("Notes format: \(output.name)")
-
-                        Spacer(minLength: 8)
-
-                        Button(memory.isRunning ? "Working…" : generationButtonTitle) {
-                            memory.generateSummary(
-                                for: meeting,
-                                completion: onSummaryGenerated
-                            )
-                        }
-                        .buttonStyle(.bordered)
-                        .disabled(runIsDisabled)
-                    }
-
-                    HStack(spacing: 8) {
-                        TextField("Ask about this meeting…", text: $question, axis: .vertical)
-                            .lineLimit(1...2)
-                            .textFieldStyle(.roundedBorder)
-                            .onSubmit(askQuestion)
-
-                        Button(memory.isRunning ? "Working…" : "Ask") {
-                            askQuestion()
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(askIsDisabled)
-                    }
-
-                    HStack(spacing: 6) {
-                        Image(systemName: ai.isModelAvailable ? "checkmark.circle.fill" : "info.circle")
-                            .foregroundStyle(ai.isModelAvailable ? .green : .secondary)
-                        Text(statusMessage)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .help(statusMessage)
-
-                        if memory.isRunning {
-                            ProgressView()
-                                .controlSize(.small)
-                        }
-
-                        Spacer(minLength: 4)
-
-                        Button(action: onOpenSettings) {
-                            Image(systemName: "gearshape")
+                            .padding(9)
+                            .contentShape(Rectangle())
+                            .background(entry.id == selected ? Color.accentColor.opacity(0.18) : .clear,
+                                        in: RoundedRectangle(cornerRadius: 8))
                         }
                         .buttonStyle(.plain)
-                        .foregroundStyle(.secondary)
-                        .help("AI settings")
-                        .accessibilityLabel("AI settings")
+                        .accessibilityLabel((entry.isMeeting ? "Meeting, " : "Dictation, ") + entry.title)
+                        .accessibilityValue(entry.date.formatted())
+                        .accessibilityAddTraits(selected == entry.id ? .isSelected : [])
+                        .id(entry.id)
                     }
-
-                    if let errorMessage = memory.errorMessage {
-                        Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
-                            .font(.caption)
-                            .foregroundStyle(.red)
-                            .textSelection(.enabled)
-                    }
-
-                    if !memory.answer.isEmpty {
-                        FeatureCard {
-                            VStack(alignment: .leading, spacing: 10) {
-                                HStack {
-                                    Text("Answer")
-                                        .font(.callout.weight(.medium))
-                                    Spacer()
-                                    Button("Copy", systemImage: "doc.on.clipboard") {
-                                        let pasteboard = NSPasteboard.general
-                                        pasteboard.clearContents()
-                                        pasteboard.setString(memory.answer, forType: .string)
-                                    }
-                                    .buttonStyle(.plain)
-                                }
-
-                                Text(memory.answer)
-                                    .font(.body)
-                                    .textSelection(.enabled)
-
-                                if !memory.evidenceHits.isEmpty {
-                                    Divider()
-                                    Text("Sources")
-                                        .font(.caption.weight(.semibold))
-                                        .foregroundStyle(.secondary)
-                                    ForEach(memory.evidenceHits) { hit in
-                                        Button {
-                                            onOpenEvidence(hit.segmentID)
-                                        } label: {
-                                            Text(hit.excerpt)
-                                                .font(.caption)
-                                                .foregroundStyle(.secondary)
-                                                .lineLimit(2)
-                                                .frame(maxWidth: .infinity, alignment: .leading)
-                                        }
-                                        .buttonStyle(.plain)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-                .transition(.opacity)
+                }.padding(.horizontal, 8)
+            }
+            .focusable()
+            .onMoveCommand { direction in
+                guard let index = results.firstIndex(where: { $0.id == selected }) else { return }
+                let next = index + (direction == .down ? 1 : direction == .up ? -1 : 0)
+                if results.indices.contains(next) { selected = results[next].id }
+            }
+            .onChange(of: selected) {
+                if let selected { scroll.scrollTo(selected) }
             }
         }
-        .background(Color(nsColor: .controlBackgroundColor).opacity(0.25))
-        .onAppear { ai.refreshAvailability() }
-        .onReceive(NotificationCenter.default.publisher(for: .yaprflowAIProviderSettingsChanged)) { _ in
-            ai.refreshAvailability()
+    }
+
+    private func reload(_ url: URL? = nil) {
+        if let url { pendingChanges?.insert(url) } else { pendingChanges = nil }
+        version += 1
+    }
+
+    private func scan() async {
+        do {
+            let session = MeetingSessionController.shared
+            let (items, issues) = try await index.scan(
+                meetings: MeetingStore.shared.meetingsDirectory(),
+                dictations: AppState.shared.transcriptsDirectory(),
+                excluding: session.isBusy || session.saveError != nil ? session.meeting.id : nil,
+                changes: pendingChanges
+            )
+            try Task.checkCancellation()
+            pendingChanges = []
+            entries = items
+            if issues > 0 { notice = "Some records couldn’t be opened. Check the Recovery folder for damaged meetings." }
+            resultVersion += 1
+        } catch is CancellationError {
+        } catch {
+            notice = error.localizedDescription
+            loading = false
         }
     }
 
-    private var output: MeetingTemplate {
-        MeetingTemplateCatalog.template(id: meeting.templateID)
+    private func filter() async {
+        do {
+            guard pendingChanges?.isEmpty == true else { return }
+            if !search.isEmpty { try await Task.sleep(for: .milliseconds(180)) }
+            let matches = try await index.search(search, in: entries)
+            try Task.checkCancellation()
+            results = matches
+            let request = navigation.requestedURL.flatMap { url in
+                matches.first(where: { !$0.isMeeting && $0.id.lastPathComponent == url.lastPathComponent })?.id
+            } ?? navigation.requestedMeeting.flatMap { id in
+                matches.first(where: { $0.meetingID == id })?.id
+            }
+            let wanted = request ?? selected ?? navigation.lastSelection
+            selected = matches.first(where: { $0.id == wanted })?.id ?? matches.first?.id
+            navigation.requestedMeeting = nil
+            navigation.requestedURL = nil
+            readRevision += 1
+            loading = false
+        } catch is CancellationError {
+        } catch {
+            notice = error.localizedDescription
+            loading = false
+        }
     }
 
-    private var generationButtonTitle: String {
-        meeting.generatedNotes == nil ? "Generate" : "Regenerate"
+    private func readSelection() async {
+        guard let entry = current else { document = nil; return }
+        if navigation.lastSelection != entry.id { document = nil; copied = false }
+        navigation.lastSelection = entry.id
+        do {
+            let value = try await index.read(entry)
+            try Task.checkCancellation()
+            guard entry.id == selected else { return }
+            documentURL = entry.id
+            document = value
+        } catch is CancellationError {
+        } catch {
+            guard entry.id == selected else { return }
+            if error is DecodingError, entry.isMeeting {
+                if let issue = try? await index.recover(entry) {
+                    notice = "Couldn’t open " + issue.fileName + ". " + issue.reason
+                    if !FileManager.default.fileExists(atPath: entry.id.path) { reload(entry.id) }
+                    document = nil
+                    return
+                }
+            }
+            document = nil
+            notice = "Couldn’t read this item. " + error.localizedDescription
+        }
     }
 
-    private var selectedProvider: AIProviderKind { AIProviderSettings.shared.provider }
-
-    private var statusMessage: String {
-        if let progressMessage = memory.progressMessage { return progressMessage }
-        guard ai.isModelAvailable else { return ai.availabilityMessage }
-        return selectedProvider.sendsTranscriptOffDevice
-            ? "\(selectedProvider.displayName) · sends meeting + question off-device"
-            : "Apple Intelligence · on-device"
+    @ViewBuilder
+    private func detail(_ entry: LibraryEntry, _ doc: LibraryDocument) -> some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(entry.title).font(.title3.bold()).lineLimit(1)
+                Text((entry.isMeeting ? "Meeting · " : "Dictation · ") + entry.date.formatted(date: .long, time: .shortened))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc") {
+                let board = NSPasteboard.general
+                board.clearContents()
+                copied = board.setString(doc.text, forType: .string)
+            }.help("Copy transcript")
+            Menu {
+                if case .meeting(let meeting) = doc {
+                    Button("Edit Title and Notes…") { editing = meeting }
+                } else {
+                    Button("Save as Meeting…") {
+                        editing = MeetingRecord(title: entry.title, startedAt: entry.date,
+                            endedAt: entry.date, transcript: [
+                                MeetingTranscriptSegment(speaker: .me, startTime: 0, endTime: 0, text: doc.text)
+                            ])
+                    }
+                }
+                Button("Reveal in Finder") { reveal(doc, url: entry.id) }
+                Divider()
+                Button("Delete…", role: .destructive) {
+                    deleting = doc
+                    confirmDelete = true
+                }
+            } label: { Image(systemName: "ellipsis.circle") }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .accessibilityLabel("More actions")
+        }.padding(18)
+        Divider()
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                switch doc {
+                case let .meeting(meeting):
+                    if !meeting.rawNotes.isEmpty {
+                        Text(meeting.rawNotes).textSelection(.enabled)
+                        Divider()
+                    }
+                    TranscriptRows(segments: meeting.transcript)
+                    if meeting.generatedNotes != nil {
+                        DisclosureGroup("Earlier notes") {
+                            Text(MeetingMarkdownRenderer.render(meeting)).textSelection(.enabled)
+                        }
+                    }
+                case let .dictation(item):
+                    Text(item.transcript).textSelection(.enabled)
+                    if let previous = item.automaticOutput {
+                        DisclosureGroup("Earlier version") { Text(previous).textSelection(.enabled) }
+                    }
+                }
+            }.frame(maxWidth: .infinity, alignment: .leading).padding(20)
+        }.id(entry.id)
     }
 
-    private var hasContent: Bool {
-        !meeting.transcript.isEmpty
-            || !meeting.rawNotes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    private func reveal(_ doc: LibraryDocument, url: URL) {
+        do {
+            var destination = url
+            if case .meeting(let meeting) = doc { destination = try MeetingStore.shared.exportURL(for: meeting) }
+            NSWorkspace.shared.activateFileViewerSelecting([destination])
+        } catch { notice = error.localizedDescription }
     }
 
-    private var runIsDisabled: Bool {
-        memory.isRunning || !ai.isModelAvailable || meeting.transcript.isEmpty
-    }
-
-    private var askIsDisabled: Bool {
-        memory.isRunning
-            || !ai.isModelAvailable
-            || !hasContent
-            || question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
-
-    private func askQuestion() {
-        guard !askIsDisabled else { return }
-        memory.ask(question: question, meeting: meeting)
+    private func deleteSelection() {
+        do {
+            defer { deleting = nil }
+            switch deleting {
+            case .meeting(let meeting): try MeetingStore.shared.delete(meeting)
+            case .dictation(let item):
+                var trashURL: NSURL?
+                try FileManager.default.trashItem(at: item.url, resultingItemURL: &trashURL)
+                reload(item.url)
+            case nil: return
+            }
+            document = nil
+        } catch { notice = error.localizedDescription }
     }
 }
 
-struct DictationWorkspace: View {
-    @StateObject private var ai = TranscriptAIModel()
-    @State private var isAskExpanded = false
-    @State private var didCopy = false
-
-    let item: TranscriptHistoryItem
-    let onDelete: (TranscriptHistoryItem) -> Void
-    let onOpenSettings: () -> Void
+private struct MeetingEditor: View {
+    @Environment(\.dismiss) private var dismiss
+    @State var meeting: MeetingRecord
+    @State private var errorMessage: String?
+    let save: (MeetingRecord) throws -> Void
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(item.title)
-                        .font(.title3.weight(.semibold))
-                        .lineLimit(1)
-                    Text("\(item.dateDescription) · \(wordDescription(item.transcript))")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 12)
-                Button {
-                    copyTranscript()
-                } label: {
-                    Image(systemName: didCopy ? "checkmark" : "doc.on.doc")
-                }
-                .disabled(item.transcript.isEmpty)
-                .help(didCopy ? "Copied" : "Copy dictation")
-                .accessibilityLabel(didCopy ? "Dictation copied" : "Copy dictation")
-                Button {
-                    NSWorkspace.shared.activateFileViewerSelecting([item.url])
-                } label: {
-                    Image(systemName: "folder")
-                }
-                .help("Reveal in Finder")
-                .accessibilityLabel("Reveal dictation in Finder")
-                Button(role: .destructive) {
-                    onDelete(item)
-                } label: {
-                    Image(systemName: "trash")
-                }
-                .help("Delete dictation")
-                .accessibilityLabel("Delete dictation")
-            }
-            .padding(16)
-
-            Divider()
-
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    if let summary = item.generatedDescription {
-                        VStack(alignment: .leading, spacing: 7) {
-                            Text("Summary")
-                                .font(.headline)
-                            Text(summary)
-                                .font(.callout)
-                                .textSelection(.enabled)
-                                .padding(10)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 8))
-                        }
-
-                        Divider()
-                    }
-
-                    if let automaticOutput = item.automaticOutput {
-                        VStack(alignment: .leading, spacing: 7) {
-                            HStack {
-                                Text("Polished Dictation")
-                                    .font(.headline)
-                                Spacer()
-                                Button("Copy polished text", systemImage: "doc.on.clipboard") {
-                                    let pasteboard = NSPasteboard.general
-                                    pasteboard.clearContents()
-                                    pasteboard.setString(automaticOutput, forType: .string)
-                                }
-                                .buttonStyle(.borderless)
-                            }
-                            Text(automaticOutput)
-                                .font(.body)
-                                .textSelection(.enabled)
-                        }
-
-                        Divider()
-                    }
-
-                    VStack(alignment: .leading, spacing: 7) {
-                        Text("Transcript")
-                            .font(.headline)
-                        Text(item.transcript.isEmpty ? "No transcript was saved." : item.transcript)
-                            .font(.body)
-                            .foregroundStyle(item.transcript.isEmpty ? .secondary : .primary)
-                            .textSelection(.enabled)
-                    }
-                }
-                    .frame(maxWidth: 760, alignment: .leading)
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .padding(20)
-            }
-
-            Divider()
-
-            VStack(spacing: 0) {
-                Button {
-                    withAnimation(.easeInOut(duration: 0.16)) {
-                        isAskExpanded.toggle()
-                    }
-                } label: {
-                    HStack(spacing: 9) {
-                        Image(systemName: "sparkles")
-                            .foregroundStyle(.purple)
-                        Text("Work with this dictation")
-                            .font(.callout.weight(.medium))
-                        Text("Summarize, organize, or draft a follow-up")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Spacer()
-                        Image(systemName: isAskExpanded ? "chevron.down" : "chevron.right")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.horizontal, 16)
-                    .frame(height: 44)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-
-                if isAskExpanded {
-                    Divider()
-                    DictationAIWorkspace(
-                        item: item,
-                        prompt: $ai.prompt,
-                        ai: ai,
-                        onOpenSettings: onOpenSettings
-                    )
-                    .padding(12)
-                    .transition(.opacity)
-                }
-            }
-            .background(Color(nsColor: .controlBackgroundColor).opacity(0.25))
-        }
-    }
-
-    private func copyTranscript() {
-        let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        pasteboard.setString(item.transcript, forType: .string)
-        didCopy = true
-        Task { @MainActor in
-            try? await Task.sleep(for: .seconds(2))
-            didCopy = false
-        }
-    }
-
-    private func wordDescription(_ text: String) -> String {
-        let count = text.split(whereSeparator: \.isWhitespace).count
-        return "\(count) \(count == 1 ? "word" : "words")"
-    }
-}
-
-private struct DictationAIWorkspace: View {
-    let item: TranscriptHistoryItem
-    @Binding var prompt: String
-    @ObservedObject var ai: TranscriptAIModel
-    @AppStorage("yaprflow.ai.output-preset") private var selectedItemPresetID = LibraryPromptCatalog.structuredBrief.id
-    let onOpenSettings: () -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            FeatureCard {
-                promptSection
-            }
-
-            if let errorMessage = ai.errorMessage {
-                Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption)
-                    .foregroundStyle(.red)
-                    .textSelection(.enabled)
-            }
-
-            if !ai.result.isEmpty {
-                FeatureCard {
-                    resultSection
-                }
-                .frame(maxHeight: 220)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .topLeading)
-        .onAppear {
-            refreshSelectedItemPrompt()
-            ai.refreshAvailability()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .yaprflowAIProviderSettingsChanged)) { _ in
-            ai.refreshAvailability()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .yaprflowPromptPresetsChanged)) { _ in
-            refreshSelectedItemPrompt()
-        }
-    }
-
-    private var promptSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 12) {
-                Text("Output")
-                    .font(.callout.weight(.medium))
-                Spacer()
-                Menu {
-                    ForEach(LibraryPromptCatalog.dictationPresets) { preset in
-                        Button {
-                            selectItemPreset(preset)
-                        } label: {
-                            Label(preset.title, systemImage: preset.systemImage)
-                        }
-                    }
-                } label: {
-                    Label(selectedItemPreset.title, systemImage: selectedItemPreset.systemImage)
-                }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
-            }
-
-            HStack(spacing: 7) {
-                Image(systemName: ai.isModelAvailable ? "checkmark.circle.fill" : "info.circle")
-                    .foregroundStyle(ai.isModelAvailable ? .green : .secondary)
-                Text(ai.processingMessage ?? ai.availabilityMessage)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-
-                Button {
-                    onOpenSettings()
-                } label: {
-                    Image(systemName: "gearshape")
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
-                .help("AI settings")
-
-                Spacer()
-
-                if ai.isRunning {
-                    ProgressView()
-                        .controlSize(.small)
-                }
-
-                Button(ai.isRunning ? "Working…" : "Generate") {
-                    ai.run(transcript: item.transcript)
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(runIsDisabled)
-            }
-
-            if selectedProvider.sendsTranscriptOffDevice {
-                Text("This sends the selected text and prompt to \(selectedProvider.displayName).")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-        }
-    }
-
-    private var resultSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
+            TextField("Title", text: $meeting.title).font(.title3)
+            Text("Your notes").font(.headline)
+            TextEditor(text: $meeting.rawNotes).frame(minHeight: 120)
+            if let errorMessage { Text(errorMessage).foregroundStyle(.red) }
             HStack {
-                Text("Result")
-                    .font(.callout.weight(.medium))
-
                 Spacer()
-
-                Button("Copy", systemImage: "doc.on.clipboard") {
-                    let pasteboard = NSPasteboard.general
-                    pasteboard.clearContents()
-                    pasteboard.setString(ai.result, forType: .string)
-                }
-                .buttonStyle(.plain)
-                .disabled(ai.result.isEmpty)
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Save") {
+                    do { try save(meeting) } catch { errorMessage = error.localizedDescription }
+                }.keyboardShortcut(.defaultAction)
+                .disabled(meeting.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
+        }.padding(20).frame(width: 430)
+    }
+}
 
-            TextEditor(text: $ai.result)
-                .font(.body)
-                .scrollContentBackground(.hidden)
-                .padding(7)
-                .frame(minHeight: 110, maxHeight: .infinity)
-                .background(.background, in: RoundedRectangle(cornerRadius: 7))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 7)
-                        .stroke(.separator, lineWidth: 1)
-                }
-        }
-        .frame(maxHeight: .infinity)
+@MainActor
+enum LibraryWindowController {
+    private static let window = FeatureWindowController(
+        title: "Library",
+        contentSize: NSSize(width: 800, height: 540),
+        minimumSize: NSSize(width: 660, height: 440),
+        usesTransparentTitlebar: false
+    ) { LibraryView() }
+
+    static func show(meeting: UUID? = nil, dictation: URL? = nil) {
+        LibraryNavigation.shared.open(meeting: meeting, dictation: dictation)
+        window.show()
+        Telemetry.shared.track(.featureOpened(.history))
     }
 
-    private var selectedProvider: AIProviderKind { AIProviderSettings.shared.provider }
-
-    private var selectedItemPreset: LibraryPromptPreset {
-        LibraryPromptCatalog.itemPreset(id: selectedItemPresetID)
-    }
-
-    private func selectItemPreset(_ preset: LibraryPromptPreset) {
-        selectedItemPresetID = preset.id
-        prompt = LibraryPromptPreferences.prompt(for: preset.id)
-    }
-
-    private func refreshSelectedItemPrompt() {
-        let preset = LibraryPromptCatalog.itemPreset(id: selectedItemPresetID)
-        if preset.id != selectedItemPresetID {
-            selectedItemPresetID = preset.id
-        }
-        prompt = LibraryPromptPreferences.prompt(for: preset.id)
-    }
-
-    private var runIsDisabled: Bool {
-        ai.isRunning
-            || !ai.isModelAvailable
-            || prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            || item.transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-    }
+    static var isVisibleForSmokeTest: Bool { window.isVisibleForSmokeTest }
 }

@@ -30,11 +30,6 @@
 	<true/>
 	<key>NSHumanReadableCopyright</key>
 	<string>Copyright © 2026 Tim Moreton</string>
-	<key>NSAppTransportSecurity</key>
-	<dict>
-		<key>NSAllowsLocalNetworking</key>
-		<true/>
-	</dict>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Yaprflow needs the microphone to transcribe your voice into text.</string>
 	<key>NSScreenCaptureUsageDescription</key>

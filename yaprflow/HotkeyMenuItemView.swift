@@ -4,9 +4,14 @@ import SwiftUI
 
 struct HotkeyRecorder: NSViewRepresentable {
     let hotkey: HotkeyConfig
+    var meeting = false
 
     func makeNSView(context: Context) -> HotkeyRecorderButton {
-        HotkeyRecorderButton()
+        HotkeyRecorderButton(meeting: meeting)
+    }
+
+    static func dismantleNSView(_ nsView: HotkeyRecorderButton, coordinator: ()) {
+        nsView.endCaptureIfNeeded()
     }
 
     func updateNSView(_ nsView: HotkeyRecorderButton, context: Context) {
@@ -21,7 +26,10 @@ final class HotkeyRecorderButton: NSButton {
     private var isCapturingShortcut = false
     private var pendingModifierOnly: HotkeyConfig?
 
-    init() {
+    private let meeting: Bool
+
+    init(meeting: Bool) {
+        self.meeting = meeting
         super.init(frame: NSRect(x: 0, y: 0, width: 118, height: 28))
         bezelStyle = .rounded
         controlSize = .regular
@@ -29,7 +37,7 @@ final class HotkeyRecorderButton: NSButton {
         target = self
         action = #selector(beginCapture)
         toolTip = Self.defaultTooltip
-        setAccessibilityLabel("Keyboard shortcut")
+        setAccessibilityLabel(meeting ? "Meeting shortcut" : "Dictation shortcut")
         refresh()
     }
 
@@ -47,9 +55,9 @@ final class HotkeyRecorderButton: NSButton {
             contentTintColor = .systemBlue
             setAccessibilityValue("Waiting for a new shortcut")
         } else {
-            title = AppState.shared.hotkey.displayString
+            title = (meeting ? AppState.shared.meetingHotkey : AppState.shared.hotkey).displayString
             contentTintColor = nil
-            toolTip = Self.defaultTooltip
+            toolTip = meeting ? "Click and press a key combination." : Self.defaultTooltip
             setAccessibilityValue(title)
         }
     }
@@ -116,13 +124,17 @@ final class HotkeyRecorderButton: NSButton {
 
     override func resignFirstResponder() -> Bool {
         let didResign = super.resignFirstResponder()
-        if didResign, isCapturingShortcut {
+        if didResign { endCaptureIfNeeded() }
+        return didResign
+    }
+
+    func endCaptureIfNeeded() {
+        if isCapturingShortcut {
             isCapturingShortcut = false
             pendingModifierOnly = nil
             restoreCurrentHotkeyRegistration()
             refresh()
         }
-        return didResign
     }
 
     @discardableResult
@@ -150,14 +162,23 @@ final class HotkeyRecorderButton: NSButton {
     }
 
     private func commit(_ newConfig: HotkeyConfig) {
-        guard newConfig != .meetingNotesHotkey else {
+        let state = AppState.shared
+        guard newConfig != (meeting ? state.hotkey : state.meetingHotkey),
+              !(meeting && newConfig.isModifierOnly) else {
             NSSound.beep()
-            title = "⌘M is in use"
-            toolTip = "Command-M opens Meeting Notes. Choose another shortcut for Dictation."
+            title = newConfig.isModifierOnly ? "Use two keys" : "Already in use"
             return
         }
-        AppState.shared.hotkey = newConfig
-        newConfig.save()
+        let registered = meeting
+            ? GlobalHotkey.shared.registerMeetingNotes(keyCode: newConfig.keyCode, modifiers: newConfig.modifiers)
+            : GlobalHotkey.shared.register(keyCode: newConfig.keyCode, modifiers: newConfig.modifiers)
+        guard registered else {
+            title = "Unavailable"
+            toolTip = "Choose another shortcut or press Escape."
+            return
+        }
+        if meeting { state.meetingHotkey = newConfig } else { state.hotkey = newConfig }
+        newConfig.save(meeting: meeting)
         if newConfig.isModifierOnly {
             InputAutomation.requestAccessibilityAccess()
         }
@@ -180,7 +201,7 @@ final class HotkeyRecorderButton: NSButton {
     private func restoreCurrentHotkeyRegistration() {
         let current = AppState.shared.hotkey
         GlobalHotkey.shared.register(keyCode: current.keyCode, modifiers: current.modifiers)
-        let meeting = HotkeyConfig.meetingNotesHotkey
+        let meeting = AppState.shared.meetingHotkey
         GlobalHotkey.shared.registerMeetingNotes(
             keyCode: meeting.keyCode,
             modifiers: meeting.modifiers

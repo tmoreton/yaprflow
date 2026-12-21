@@ -25,7 +25,6 @@ final class MobileMeetingStore: ObservableObject {
     @Published private(set) var errorMessage: String?
     @Published var draftTitle = ""
     @Published var draftNotes = ""
-    @Published var draftTemplateID = MeetingTemplateCatalog.generalID
 
     private let fileManager: FileManager
     private let rootOverride: URL?
@@ -84,8 +83,7 @@ final class MobileMeetingStore: ObservableObject {
             startedAt: startedAt,
             endedAt: endedAt,
             rawNotes: cleanedNotes,
-            transcript: segments,
-            templateID: draftTemplateID
+            transcript: segments
         )
         try save(meeting)
         lastSavedMeetingID = meeting.id
@@ -161,7 +159,6 @@ final class MobileMeetingStore: ObservableObject {
     func resetDraft() {
         draftTitle = ""
         draftNotes = ""
-        draftTemplateID = MeetingTemplateCatalog.generalID
     }
 
     func clearError() {

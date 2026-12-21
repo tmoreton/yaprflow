@@ -21,8 +21,6 @@
 		2A57A00131C3000100000015 /* AudioProcessing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A57A00131C3000100000013 /* AudioProcessing.swift */; };
 		2A57A00131C3000100000016 /* TranscriptPolishing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A57A00131C3000100000018 /* TranscriptPolishing.swift */; };
 		2A57A00131C3000100000017 /* TranscriptPolishing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A57A00131C3000100000018 /* TranscriptPolishing.swift */; };
-		53DAA96B0F07428A9B67E002 /* AIProviderCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53DAA96B0F07428A9B67E001 /* AIProviderCore.swift */; };
-		53DAA96B0F07428A9B67E003 /* AIProviderCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53DAA96B0F07428A9B67E001 /* AIProviderCore.swift */; };
 		53DAA96B0F07428A9B67E005 /* TelemetryCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53DAA96B0F07428A9B67E004 /* TelemetryCore.swift */; };
 		53DAA96B0F07428A9B67E006 /* TelemetryCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53DAA96B0F07428A9B67E004 /* TelemetryCore.swift */; };
 		9B4D100131D0000100000001 /* MeetingCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B4D100131D0000100000004 /* MeetingCore.swift */; };
@@ -37,7 +35,6 @@
 		7A53000131C6000100000002 /* TranscriptionCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A57A00131C3000100000012 /* TranscriptionCore.swift */; };
 		7A53000131C6000100000003 /* AudioProcessing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A57A00131C3000100000013 /* AudioProcessing.swift */; };
 		7A53000131C6000100000004 /* TranscriptPolishing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A57A00131C3000100000018 /* TranscriptPolishing.swift */; };
-		7A53000131C6000100000005 /* AIProviderCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53DAA96B0F07428A9B67E001 /* AIProviderCore.swift */; };
 		7A53000131C6000100000006 /* TelemetryCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53DAA96B0F07428A9B67E004 /* TelemetryCore.swift */; };
 		9B4D100131D0000100000003 /* MeetingCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B4D100131D0000100000004 /* MeetingCore.swift */; };
 		9B4D100131D0000100000013 /* MeetingPersistence.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B4D100131D0000100000014 /* MeetingPersistence.swift */; };
@@ -62,7 +59,6 @@
 		2A57A00131C3000100000012 /* TranscriptionCore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Shared/TranscriptionCore.swift; sourceTree = SOURCE_ROOT; };
 		2A57A00131C3000100000013 /* AudioProcessing.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Shared/AudioProcessing.swift; sourceTree = SOURCE_ROOT; };
 		2A57A00131C3000100000018 /* TranscriptPolishing.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Shared/TranscriptPolishing.swift; sourceTree = SOURCE_ROOT; };
-		53DAA96B0F07428A9B67E001 /* AIProviderCore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Shared/AIProviderCore.swift; sourceTree = SOURCE_ROOT; };
 		53DAA96B0F07428A9B67E004 /* TelemetryCore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Shared/TelemetryCore.swift; sourceTree = SOURCE_ROOT; };
 		9B4D100131D0000100000004 /* MeetingCore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Shared/MeetingCore.swift; sourceTree = SOURCE_ROOT; };
 		9B4D100131D0000100000014 /* MeetingPersistence.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Shared/MeetingPersistence.swift; sourceTree = SOURCE_ROOT; };
@@ -145,7 +141,6 @@
 				2A57A00131C3000100000012 /* TranscriptionCore.swift */,
 				2A57A00131C3000100000013 /* AudioProcessing.swift */,
 				2A57A00131C3000100000018 /* TranscriptPolishing.swift */,
-				53DAA96B0F07428A9B67E001 /* AIProviderCore.swift */,
 				53DAA96B0F07428A9B67E004 /* TelemetryCore.swift */,
 				9B4D100131D0000100000004 /* MeetingCore.swift */,
 				9B4D100131D0000100000014 /* MeetingPersistence.swift */,
@@ -416,7 +411,6 @@
 				2A57A00131C3000100000010 /* TranscriptionCore.swift in Sources */,
 				2A57A00131C3000100000014 /* AudioProcessing.swift in Sources */,
 				2A57A00131C3000100000016 /* TranscriptPolishing.swift in Sources */,
-				53DAA96B0F07428A9B67E002 /* AIProviderCore.swift in Sources */,
 				53DAA96B0F07428A9B67E005 /* TelemetryCore.swift in Sources */,
 				9B4D100131D0000100000001 /* MeetingCore.swift in Sources */,
 				9B4D100131D0000100000011 /* MeetingPersistence.swift in Sources */,
@@ -430,7 +424,6 @@
 				2A57A00131C3000100000011 /* TranscriptionCore.swift in Sources */,
 				2A57A00131C3000100000015 /* AudioProcessing.swift in Sources */,
 				2A57A00131C3000100000017 /* TranscriptPolishing.swift in Sources */,
-				53DAA96B0F07428A9B67E003 /* AIProviderCore.swift in Sources */,
 				53DAA96B0F07428A9B67E006 /* TelemetryCore.swift in Sources */,
 				9B4D100131D0000100000002 /* MeetingCore.swift in Sources */,
 				9B4D100131D0000100000012 /* MeetingPersistence.swift in Sources */,
@@ -450,7 +443,6 @@
 				7A53000131C6000100000002 /* TranscriptionCore.swift in Sources */,
 				7A53000131C6000100000003 /* AudioProcessing.swift in Sources */,
 				7A53000131C6000100000004 /* TranscriptPolishing.swift in Sources */,
-				7A53000131C6000100000005 /* AIProviderCore.swift in Sources */,
 				7A53000131C6000100000006 /* TelemetryCore.swift in Sources */,
 				9B4D100131D0000100000003 /* MeetingCore.swift in Sources */,
 				9B4D100131D0000100000013 /* MeetingPersistence.swift in Sources */,
@@ -654,7 +646,7 @@
 				CODE_SIGN_ENTITLEMENTS = yaprflow/yaprflow.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 38;
+				CURRENT_PROJECT_VERSION = 39;
 				DEVELOPMENT_TEAM = GVXC5FQ2RP;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -665,7 +657,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 5.2.25;
+				MARKETING_VERSION = 5.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.tmoreton.yaprflow;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -687,7 +679,7 @@
 				CODE_SIGN_ENTITLEMENTS = yaprflow/yaprflow.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 38;
+				CURRENT_PROJECT_VERSION = 39;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = GVXC5FQ2RP;
 				ENABLE_APP_SANDBOX = YES;
@@ -699,7 +691,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 5.2.25;
+				MARKETING_VERSION = 5.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.tmoreton.yaprflow;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -722,7 +714,7 @@
 				CODE_SIGN_ENTITLEMENTS = "yaprflow/yaprflow-AppStore.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 38;
+				CURRENT_PROJECT_VERSION = 39;
 				DEVELOPMENT_TEAM = GVXC5FQ2RP;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -733,7 +725,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 5.2.25;
+				MARKETING_VERSION = 5.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.tmoreton.yaprflow;
 				PRODUCT_NAME = yaprflow;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -755,7 +747,7 @@
 				CODE_SIGN_ENTITLEMENTS = "yaprflow/yaprflow-AppStore.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 38;
+				CURRENT_PROJECT_VERSION = 39;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = GVXC5FQ2RP;
 				ENABLE_APP_SANDBOX = YES;
@@ -767,7 +759,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 5.2.25;
+				MARKETING_VERSION = 5.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.tmoreton.yaprflow;
 				PRODUCT_NAME = yaprflow;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;

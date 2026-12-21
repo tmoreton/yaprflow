@@ -1,110 +1,193 @@
 import SwiftUI
 
+@MainActor
 enum NotchOverlayLayout {
     static func size(for status: TranscriptionStatus) -> CGSize {
+        let session = MeetingSessionController.shared
+        let captions = AppState.shared.overlayStyle == .phrase
+        switch session.phase {
+        case .recording, .paused:
+            let showWaveform = AppState.shared.overlayStyle == .waveform && !session.isPaused
+            return CGSize(width: showWaveform ? 514 : 436, height: captions && !session.isPaused ? 72 : 44)
+        case .preparing: return CGSize(width: 338, height: 44)
+        case .finalizing: return CGSize(width: 220, height: 42)
+        case .complete: return CGSize(width: 238, height: 42)
+        case .failed: return CGSize(width: 468, height: 76)
+        case .idle: break
+        }
         switch status {
-        case .listening, .copied, .pasted, .idle:
-            return CGSize(width: 208, height: 36)
-        case .preparing:
-            return CGSize(width: 260, height: 38)
-        case .error:
-            return CGSize(width: 420, height: 60)
+        case .listening: return CGSize(width: captions ? 340 : 300, height: captions ? 68 : 42)
+        case .copied, .pasted:
+            return CGSize(width: AppState.shared.longDictationURL == nil ? 208 : 312, height: 38)
+        case .idle, .finishing: return CGSize(width: 208, height: 38)
+        case .preparing: return CGSize(width: 260, height: 38)
+        case .error: return CGSize(width: 420, height: 60)
         }
     }
 }
 
 struct NotchOverlayView: View {
     @ObservedObject var state: AppState
-
-    private static let statusFont = Font.system(size: 13, weight: .medium)
+    @ObservedObject private var session = MeetingSessionController.shared
 
     var body: some View {
         let size = NotchOverlayLayout.size(for: state.status)
-
-        HStack(alignment: .center, spacing: 8) {
-            statusIndicator
-                .frame(width: 12, height: 16)
-
-            if state.status == .listening {
-                LiveAudioLevelWaveform(level: state.audioLevel)
-                    .frame(maxWidth: .infinity)
-            } else {
-                Text(displayText)
-                    .font(Self.statusFont)
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.leading)
-                    .lineLimit(isError ? 2 : 1)
-                    .truncationMode(.tail)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+        VStack(alignment: .leading, spacing: 5) {
+            switch session.phase {
+            case .idle: dictation
+            case .recording, .paused: meeting
+            case let .preparing(message):
+                HStack {
+                    busy(message)
+                    Spacer()
+                    Button("Cancel", action: session.cancelPreparation)
+                }
+            case let .finalizing(message): busy(message)
+            case .complete:
+                HStack {
+                    Label("Meeting saved", systemImage: "checkmark.circle.fill")
+                    Spacer()
+                    Button("Open") {
+                        LibraryWindowController.show(meeting: session.meeting.id)
+                        session.dismissResult()
+                    }
+                    closeResult
+                }
+            case let .failed(message):
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(message).lineLimit(2).font(.system(size: 12))
+                    HStack {
+                        if session.saveError != nil {
+                            Button("Retry Save", action: session.retrySave)
+                        } else {
+                            if state.status == .listening {
+                                Text("Still dictating").foregroundStyle(.orange)
+                            } else if session.meeting.endedAt != nil {
+                                Button("Open") { LibraryWindowController.show(meeting: session.meeting.id) }
+                            } else {
+                                Button("Retry") { session.toggle() }
+                                if !session.microphoneOnly && !session.needsMicrophoneAccess {
+                                    Button("Mic Only") { session.start(microphoneOnly: true) }
+                                }
+                            }
+                            if session.meeting.endedAt == nil {
+                                Button("Audio Access", action: session.openAudioSettings)
+                            }
+                            Spacer()
+                            closeResult
+                        }
+                    }
+                }
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
+        .font(.system(size: 13, weight: .medium))
+        .foregroundStyle(.white)
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.capsule)
+        .controlSize(.small)
+        .padding(.horizontal, 13)
         .frame(width: size.width, height: size.height, alignment: .leading)
-        .background(overlayShape.fill(Color.black.opacity(0.92)))
-        .overlay(overlayShape.strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
+        .background(.black.opacity(0.95), in: RoundedRectangle(cornerRadius: 19, style: .continuous))
+        .environment(\.colorScheme, .dark)
     }
 
-    private var isError: Bool {
-        if case .error = state.status { return true }
-        return false
+    private var closeResult: some View {
+        Button(action: session.dismissResult) { Image(systemName: "xmark") }
+            .accessibilityLabel("Dismiss")
     }
 
-    private var overlayShape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: 16, style: .continuous)
-    }
-
-    private var displayText: String {
-        switch state.status {
-        case .idle:
-            return ""
-        case .preparing(let message):
-            return message
-        case .listening:
-            return "Listening…"
-        case .copied:
-            return copiedDisplayText
-        case .pasted:
-            return "Pasted"
-        case .error(let message):
-            return message
+    private var meeting: some View {
+        Group {
+            HStack(spacing: 9) {
+                Image(systemName: session.isPaused ? "pause.fill" : "circle.fill")
+                    .font(.system(size: 9))
+                    .foregroundStyle(session.isPaused ? .orange : .red)
+                Text(session.isPaused ? "Paused" : "Meeting")
+                MeetingTimerLabel()
+                Text(session.microphoneOnly ? "Mic only" : "Mic + Mac")
+                    .foregroundStyle(.secondary)
+                    .font(.system(size: 12))
+                if state.overlayStyle == .waveform && !session.isPaused {
+                    LiveAudioLevelWaveform(level: state.audioLevel).frame(width: 76)
+                }
+                Spacer(minLength: 0)
+                if session.saveError != nil {
+                    Button("Retry Save", action: session.retrySave).tint(.orange)
+                } else {
+                    Button("Notes") { MeetingNotesWindowController.show() }
+                }
+                Button(session.isPaused ? "Resume" : "Pause", action: session.togglePause)
+                Button("Stop", action: session.stop).tint(.red)
+            }
+            .lineLimit(1)
+            if state.overlayStyle == .phrase && !session.isPaused {
+                if let last = session.meeting.transcript.last {
+                    caption(last.displaySpeaker, last.text)
+                } else {
+                    caption("", "Listening…")
+                }
+            }
         }
-    }
-
-    /// Shows appropriate text for the copied state.
-    private var copiedDisplayText: String {
-        return "Copied to clipboard"
     }
 
     @ViewBuilder
-    private var statusIndicator: some View {
+    private var dictation: some View {
         switch state.status {
         case .listening:
-            Circle()
-                .fill(Color.red)
-                .frame(width: 8, height: 8)
-                .modifier(RecordingPulse())
+            HStack(spacing: 9) {
+                Circle().fill(.red).frame(width: 8, height: 8).modifier(RecordingPulse())
+                Text("Dictation")
+                LiveAudioLevelWaveform(level: state.audioLevel)
+                    .frame(maxWidth: .infinity)
+                Button { MeetingSessionController.shared.toggle() } label: {
+                    Image(systemName: "person.2.fill")
+                }
+                .help("Add Mac audio and save as a meeting")
+                .accessibilityLabel("Add Mac audio")
+                Button("Stop") { TranscriptionController.shared.toggle() }
+            }
+            if state.overlayStyle == .phrase {
+                caption("", state.lastPhrase.isEmpty ? "Listening…" : state.lastPhrase)
+            }
+        case let .preparing(message): busy(message)
+        case .finishing: busy("Finishing dictation…")
         case .copied, .pasted:
-            Image(systemName: "checkmark.circle.fill")
-                .foregroundStyle(.green)
-                .font(.system(size: 14, weight: .bold))
-                .accessibilityLabel(state.status == .pasted ? "Pasted" : "Copied")
-        case .error:
-            Image(systemName: "exclamationmark.triangle.fill")
-                .foregroundStyle(.yellow)
-                .font(.system(size: 14, weight: .semibold))
-        case .preparing:
-            ProgressView()
-                .controlSize(.mini)
-                .tint(.white)
+            HStack {
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                Text(state.status == .pasted ? "Pasted" : "Copied to clipboard")
+                if let url = state.longDictationURL {
+                    Spacer()
+                    Button("View transcript") { LibraryWindowController.show(dictation: url) }
+                }
+            }
+        case let .error(message):
+            Label(message, systemImage: "exclamationmark.triangle.fill").lineLimit(2)
         case .idle:
-            Color.clear
+            EmptyView()
+        }
+    }
+
+    private func caption(_ speaker: String, _ text: String) -> some View {
+        HStack(spacing: 8) {
+            if !speaker.isEmpty {
+                Text(speaker).font(.caption).foregroundStyle(.secondary).fixedSize()
+            }
+            Text(text).lineLimit(1).truncationMode(.head)
+        }
+        .font(.system(size: 13))
+        .padding(.bottom, 3)
+    }
+
+    private func busy(_ message: String) -> some View {
+        HStack(spacing: 8) {
+            ProgressView().controlSize(.mini)
+            Text(message).lineLimit(1)
         }
     }
 }
 
 private struct LiveAudioLevelWaveform: View {
-    private static let barCount = 28
+    private static let barCount = 14
     private static let minimumBarHeight: CGFloat = 3
     private static let maximumBarHeight: CGFloat = 18
 

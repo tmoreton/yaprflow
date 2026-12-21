@@ -1,77 +1,39 @@
 <div align="center">
   <img src="yaprflow/Assets.xcassets/AppIcon.appiconset/icon_256.png" width="128" alt="Yaprflow">
   <h1>Yaprflow</h1>
-  <p><strong>Private voice productivity for Apple devices, with your choice of AI provider on Mac.</strong></p>
+  <p><strong>On-device dictation and meeting transcription for Mac, iPhone and iPad.</strong></p>
   <p>Press Command-T. Speak. Press Command-T again. Paste clean text anywhere.</p>
 </div>
 
 ---
 
-Yaprflow is the voice and AI productivity app planned for a privacy-first
-software bundle. The Mac app records microphone input, transcribes speech locally,
-copies the finished text to the clipboard, and keeps a local Markdown
-archive. The consolidated Mac workspace lets you browse those saved dictations,
-run reusable AI prompts and presets, and turn meetings into structured summaries
-with Apple's on-device model, your own OpenAI or OpenRouter key, or Ollama
-running on your Mac.
+Yaprflow transcribes speech on your device. On Mac, press Command-T to
+dictate or Command-M to start a meeting. Press the shortcut again to finish.
+Dictation copies text to the clipboard. Meetings save a transcript and any
+notes you typed, without pasting into the active app.
 
-Meeting Notes is a separate Mac workflow that captures microphone and system
-audio without a meeting bot, transcribes both locally as Me and Them, combines
-the live transcript with the user's typed notes, and saves evidence-linked
-meeting notes on the Mac. Raw meeting audio is never retained.
-
-On iPhone and iPad, Dictation copies short-form speech to the clipboard,
-while In-person Meeting mode captures the device microphone alongside typed
-notes and saves a local meeting record and Markdown export. Mobile does not
-claim to capture audio from other apps.
-
-The Mac app is available as a free, signed and notarized download from yaprflow.com.
-There is no in-app sign-in, advertising, cross-app tracking, or cloud
-transcription service. The source remains available for inspection and
-licensed noncommercial builds.
+The Mac app is available as a free, signed and notarized download from
+yaprflow.com. No account is required. Current Yaprflow-owned source is
+available under PolyForm Noncommercial 1.0.0. Commercial use of the source
+requires a separate license.
 
 ## Highlights
 
-- **Local transcription**: microphone audio is processed on the device;
-  there is no first-party backend. Transcripts are sent to a cloud AI provider
-  only when you select and use one.
-- **Usage telemetry**: Mac users can share event counts and broad
-  failure categories with Aptabase from Settings. It starts on and never
-  includes audio, transcript text, prompts, or feedback messages.
-- **One hotkey workflow on Mac**: start and stop dictation with Command-T, or
-  change the shortcut to another combination or a single modifier key.
-- **Private Meeting Notes**: capture microphone and Mac audio, type guiding
-  notes, choose meeting templates, and generate decisions,
-  action items, follow-up email text, and transcript-linked evidence.
-- **Two mobile capture modes**: use Dictation for clipboard text or an
-  explicitly microphone-only In-person Meeting workflow on iPhone and iPad.
-- **Meeting memory**: search saved meetings locally and generate answers from a
-  selected meeting with citations back to the underlying transcript.
-- **Polished or exact text**: choose a cleaned-up result or retain the model's
-  wording more closely.
-- **Local vocabulary**: deterministic phrase replacements for names, acronyms,
-  product terms, and preferred spellings.
-- **Integrated meeting summaries**: finished meetings become one clean document
-  with key points, decisions, action items, personal notes, evidence links, and
-  a collapsed transcript. Use Apple Intelligence on a supported Mac, your own
-  OpenAI or OpenRouter key, or local Ollama.
-- **Unified workspace**: search meetings and dictations together, ask questions
-  about a selected meeting with linked sources, or select one item to create a
-  structured brief, action plan, detailed notes, follow-up email, or custom
-  result.
-- **Smart Markdown archive**: each completed Mac transcript is saved locally;
-  Apple Intelligence can add a title, topic, and description on supported Macs.
-  Automatic titles with another provider require a separate opt-in.
-- **Accurate offline multilingual transcription**: the Mac app uses bundled
-  Parakeet TDT 0.6B v3 Core ML models with automatic detection across 25
-  supported European languages. Dictation is finalized at natural pauses, and
-  long meetings are decoded in bounded chunks with no cloud round trips.
-- **Inspectable source**: current Yaprflow-owned code is source-available under
-  PolyForm Noncommercial 1.0.0. Commercial use requires a separate license;
-  the historical Apache-2.0 and PolyForm Shield boundaries are preserved.
-
-Yaprflow captures microphone speech and, only while Meeting Notes is active,
-system audio. It does not retain raw dictation or meeting recordings.
+- The same recording overlay shows your latest phrase after pauses. Choose
+  Last phrase, Waveform, or Hidden in General. The menu bar still indicates
+  recording when the overlay is hidden.
+- Meetings distinguish your microphone from Mac audio and show timestamps.
+  Open Notes to type alongside a live transcript. Closing Notes keeps
+  recording. Pause discards incoming audio and stops the timer while the
+  devices remain connected.
+- Library searches local dictations and meetings. Copy a transcript, edit a
+  meeting title and notes, or reveal a Markdown file in Finder. Earlier saved
+  text remains readable.
+- On iPhone and iPad, Dictation copies speech to the clipboard. In-person
+  Meeting uses only the device microphone and saves typed notes and a
+  transcript locally.
+- The bundled Parakeet speech model automatically recognizes 25 supported
+  European languages. Both apps discard audio after transcription.
 
 ## Install
 
@@ -112,21 +74,20 @@ Yaprflow runs as a menu-bar app. Click the waveform icon to open the menu.
   Accessibility access has not been granted.
 - **Automatic multilingual recognition**: the bundled Parakeet model detects
   supported languages while you speak, with no language setting to manage.
-- **Yaprflow workspace** keeps live capture, saved meetings, and Dictation
-  history in one searchable sidebar. Meetings and dictations share the same AI
-  presets and Generate workflow without switching pages.
-- **Meeting Notes** supports bot-free recording, typed notes, live Me/Them
-  transcription, nine templates, automatic titles and summaries,
-  editable generated output, and evidence jumps. Settings stays one click away
-  without competing with the primary workflow.
+- **Meetings** start directly from the menu or Command-M. On first use,
+  confirm microphone and Mac audio or choose microphone only. Tell participants
+  before starting capture. Use Settings → General to change either shortcut
+  if it conflicts with another app's Minimize or New Tab shortcut.
+- **Switching to a meeting** during dictation requires confirmation. Mac audio
+  starts at that point. Earlier dictated words are kept as a note. A long
+  dictation never switches automatically. Use Library → More → Save as Meeting
+  to create a copy afterwards.
+- **Library** opens the most recently selected item or the newest result.
+  Starting a recording never requires opening the Library.
 - **Send Feedback** is available in Settings for reporting a problem, making a
   suggestion, or asking a question. Review and send the prepared email in your
   mail app; no transcript or audio is attached.
 - **Command-Q** quits the app.
-
-While dictating, Yaprflow shows a compact black overlay near the Mac notch or
-top of the screen. It displays live partial text while listening and changes to
-`Copied to clipboard` when the final text is ready.
 
 ## Vocabulary
 
@@ -145,14 +106,11 @@ with `#` are ignored.
 
 ## Privacy and local data
 
-At runtime, Yaprflow does not contact a Yaprflow-operated service, download
-speech models, upload audio, or require a login. Mac meeting summaries and
-dictation tools use Apple's on-device model by default. If you select OpenAI
-or OpenRouter, only the text and instructions for the AI action you run go
-directly to that provider using your own key. Ollama uses its service on your
-Mac; Ollama cloud models may contact Ollama's cloud. Automatic titles with
-these providers are a separate opt-in. See the published
-[Privacy Policy](https://yaprflow.com/privacy.html) for the full disclosure.
+The installed apps recognize speech locally. They do not send audio or
+transcripts to a provider. Version 5.3 has no text generation tools and does
+not access credentials saved by older versions. The optional website microphone
+demo runs separately and sends audio to an online transcription service.
+See the [Privacy Policy](https://yaprflow.com/policies/#privacy).
 
 The Mac telemetry switch sends fixed usage and failure events to
 Aptabase when a release build has an app key. It is on by default, can be
@@ -166,7 +124,7 @@ Application Support directory:
 - Vocabulary: `Yaprflow/Vocabulary.md`
 - Preferences: bundle domain `com.tmoreton.yaprflow`
 
-Use the `Folder` action in Transcripts to reveal saved transcripts. Raw microphone
+Open Settings → Privacy to reveal saved dictations and meetings. Raw microphone
 and system audio are held only for processing and are not retained after
 transcription.
 
@@ -195,11 +153,8 @@ uses SwiftUI and UIKit.
    Core ML model. Dictation caps segments at 30 seconds; each meeting
    source caps them at 25 seconds so memory does not grow with meeting length.
 5. Yaprflow applies local cleanup and vocabulary replacements.
-6. Final text is copied to the clipboard and saved as Markdown.
-7. The selected AI provider creates structured notes for finished meetings or
-   transforms a selected saved dictation with a preset or custom prompt. Apple
-   Intelligence is on-device; cloud providers receive text only when used, and
-   automatic cloud archive titles require opt-in.
+6. Dictation text is copied and saved as Markdown. Meetings are saved as
+   JSON and Markdown with the speaker labels, timestamps and typed notes.
 
 The complete Parakeet ASR and Silero VAD models are bundled in both apps. On
 Mac, Yaprflow prepares the shared recognizer in the background at launch. It
@@ -213,8 +168,8 @@ the CPU for subsequent loads until the app or macOS is updated.
 Dictation and Meeting Notes share one recognizer. Yaprflow releases it after
 five idle minutes or on memory pressure while idle. A later cold start
 initializes it again. Source builds may fetch checksum-pinned model files when absent.
-At runtime, network access is used for optional cloud AI requests and enabled
-usage telemetry.
+The Mac app uses network access for enabled usage telemetry and, in the
+direct-download edition, software updates.
 
 On both platforms, Parakeet automatically detects Bulgarian, Croatian, Czech, Danish, Dutch,
 English, Estonian, Finnish, French, German, Greek, Hungarian, Italian, Latvian,
@@ -229,6 +184,7 @@ yaprflow-iOS/                   iPhone and iPad app target
 yaprflow.xcodeproj/             Xcode project and shared schemes
 docs/                           legacy GitHub Pages website and bundle brief
 checkout/                       production website and signed Mac downloads
+scripts/macos-library-smoke.sh  checks shortcuts, saved text and Library updates
 scripts/fetch-models.sh         fetches and verifies pinned build-time models
 scripts/copy-models.sh          verifies and stages the exact Xcode model payload
 scripts/app-store-release.sh    creates and verifies Mac App Store packages
@@ -247,8 +203,7 @@ THIRD_PARTY_NOTICES.md          dependency and model provenance
 Requirements:
 
 - macOS 14 or later
-- Xcode 26 or later with command-line tools (the Mac target imports Apple's
-  Foundation Models framework while remaining deployable to macOS 14)
+- Xcode 26 or later with command-line tools
 - Network access for the initial, checksum-verified dependency and model fetch
 - Hugging Face CLI (`brew install huggingface-cli`) for the bundled Parakeet and
   Silero VAD models.
@@ -286,7 +241,7 @@ scripts/ios-meeting-store-smoke.sh
 The shared schemes are:
 
 - `yaprflow`: direct-download macOS build with Sparkle, bundle ID
-  `com.tmoreton.yaprflow`, version 5.2.25 (38).
+  `com.tmoreton.yaprflow`, version 5.3.0 (39).
 - `yaprflow-AppStore`: Mac App Store build without Sparkle, using the same app
   identity and version so both editions are produced from the same source.
 - `yaprflow-iOS`: iPhone/iPad, bundle ID `com.tmoreton.yaprflow.ios`, version
@@ -320,16 +275,16 @@ notarization credentials, put the Mac Aptabase app key in the ignored `.env`
 (see `.env.example`), then run:
 
 ```bash
-scripts/release.sh 5.2.25
+scripts/release.sh 5.3.0
 ```
 
 The resulting DMG stays local until you upload it to the updater store.
 
 ### Direct-download updates
 
-The Mac target uses Sparkle 2.10.0 for updates outside the App Store. The menu
-and Settings include **Check for Updates…**, automatic checks default to once a
-day, and verified updates can download and install when Yaprflow next relaunches.
+The Mac target uses Sparkle 2.10.0 for updates outside the App Store. Open
+Settings → About and choose **Check Now**. Automatic checks default to once
+a day. Verified updates can download and install when Yaprflow next relaunches.
 Users can turn automatic updating off in Settings. Sparkle compares
 the appcast's `sparkle:version` with the app's increasing `CFBundleVersion`;
 every release must therefore increment `CURRENT_PROJECT_VERSION` as well as the

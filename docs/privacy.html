@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Privacy Policy - Yaprflow</title>
-  <meta name="description" content="Yaprflow privacy policy for macOS and iOS. Voice transcription runs locally; Mac users may choose on-device or their own AI provider.">
+  <meta name="description" content="Yaprflow privacy policy for macOS and iOS. Dictation and meeting transcription run on your device.">
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="https://yaprflow.com/privacy.html">
   <link rel="icon" type="image/png" href="icon.png">
@@ -28,37 +28,29 @@
 
   <main id="content" class="legal-main">
     <h1>Privacy Policy</h1>
-    <p class="legal-updated">Effective September 20, 2026</p>
+    <p class="legal-updated">Updated December 21, 2026</p>
 
     <section class="legal-section">
       <h2>Summary</h2>
-      <p>Yaprflow is designed to keep your dictation private. The apps do not include advertising or cross-app tracking. The Mac app shares limited usage and error counts by default; you can turn this off in Settings. The apps do not send your audio, transcripts, or generated text to the developer.</p>
+      <p>Yaprflow is designed to keep your dictation private. The apps do not include advertising or cross-app tracking. The Mac app shares limited usage and error counts by default; you can turn this off in Settings. The apps do not send your audio or transcripts to the developer.</p>
     </section>
 
     <section class="legal-section">
       <h2>Microphone, system audio, and speech recognition</h2>
-      <p>With your permission, Yaprflow accesses the microphone only while you are recording. Meeting Notes can also capture Mac system audio after you explicitly start a meeting and grant Screen &amp; System Audio Recording access. Audio is processed on your device using speech-recognition models included with the app. Raw microphone and system audio are not retained after transcription and are not sent to Yaprflow or to a developer-operated server.</p>
+      <p>With your permission, Yaprflow accesses the microphone only while you are recording. Pausing a meeting keeps devices connected and discards incoming audio. Meeting Notes can also capture Mac system audio after you explicitly start a meeting and grant Screen &amp; System Audio Recording access. Audio is processed on your device using speech-recognition models included with the app. Raw microphone and system audio are not retained after transcription and are not sent to Yaprflow or to a developer-operated server.</p>
     </section>
 
     <section class="legal-section">
       <h2>Data stored on your device</h2>
-      <p>On macOS, completed dictation text is copied to the system clipboard and stored as Markdown files in Yaprflow's sandboxed app container. Meeting Notes stores JSON and Markdown records containing the meeting title, timestamps, typed notes, transcript, generated notes, and evidence identifiers. Yaprflow also stores your local vocabulary, keyboard shortcut, settings, most recent transcript, and custom AI prompt on your Mac.</p>
-      <p>On iOS, Dictation copies completed transcript text to the system clipboard and stores up to 50 recent results in the app's local preferences. Meeting stores the meeting title, timestamps, typed notes, notes format, and transcript as local JSON and Markdown files. The iOS app uses only the device microphone and does not capture audio from other apps. Mac and iOS records do not sync in this release.</p>
+      <p>On macOS, finished dictation is copied to the clipboard and saved in local Markdown files. Meetings are saved as JSON and Markdown with titles, timestamps, typed notes and transcripts. Local preferences include your shortcuts and most recent dictation. The app reads older records so you can still see earlier versions of your text.</p>
+      <p>On iOS, Dictation copies completed transcript text to the system clipboard and stores up to 50 recent results in the app's local preferences. Meeting stores the meeting title, timestamps, typed notes, and transcript as local JSON and Markdown files. The iOS app uses only the device microphone and does not capture audio from other apps. Mac and iOS records do not sync in this release.</p>
       <p>This local data remains under your control and is not transmitted to the developer.</p>
     </section>
 
     <section class="legal-section">
-      <h2>Optional AI providers on Mac</h2>
-      <p>Apple Intelligence remains the default for optional meeting summaries, transcript tools, and transcript metadata on supported Macs. It uses Apple's on-device Foundation Models framework. You may instead select OpenAI, OpenRouter, or Ollama in Settings.</p>
-      <p>When you run transcript tools or ask a question about a selected meeting with OpenAI or OpenRouter, Yaprflow sends that selected transcript or meeting excerpts, your prompt, and task instructions directly from your Mac to that provider. When you choose Generate in Meeting Notes, Yaprflow sends that meeting transcript and typed notes to the selected provider to create structured notes. The provider processes the request under its own terms and privacy policy and may charge your account. Your API key is saved in the Mac Keychain, not in Yaprflow preferences or on a Yaprflow server.</p>
-      <p>Automatic archive titles using a selected OpenAI, OpenRouter, or Ollama model are off by default. If you enable them, each new Mac transcript is sent to that model for its title, topic, and description. Existing saved transcripts are not automatically uploaded to a cloud provider for backfill.</p>
-      <p>Ollama requests go to the Ollama service at localhost:11434. A local Ollama model processes them on your Mac; an Ollama cloud model may send them to Ollama's service. Yaprflow does not send your AI requests or API keys to a developer-operated server.</p>
-    </section>
-
-    <section class="legal-section">
       <h2>Mac usage telemetry</h2>
-      <p>The Mac app sends usage telemetry to Aptabase by default unless you turn it off in Settings. Events cover app launches, a possible unexpected exit of the previous run, opening major features, dictation starts and outcomes, AI feature use, archive-title failures, and opening a feedback email draft. Failure details use fixed categories, and recording durations are broad ranges. An interrupted run can also result from a forced quit or power loss; it is not a crash report.</p>
-      <p>Events include the app version and build, macOS major and minor version, and a random session identifier that changes when the app launches or after an hour of inactivity. Yaprflow does not send a persistent device identifier, audio, transcript or generated text, AI prompts, vocabulary, feedback messages, the active app name, or free-form error text. Turning telemetry off stops new events and cancels pending requests. The telemetry service receives ordinary network information needed to process requests; see <a href="https://aptabase.com/legal/privacy" target="_blank" rel="noopener">Aptabase's privacy policy</a>.</p>
+      <p>The Mac app sends usage telemetry to Aptabase by default unless you turn it off in Settings. Events cover app launches, a possible unexpected exit of the previous run, opening major features, dictation starts and outcomes, and opening a feedback email draft. Failure details use fixed categories, and recording durations are broad ranges. An interrupted run can also result from a forced quit or power loss; it is not a crash report.</p>
+      <p>Events include the app version and build, macOS major and minor version, and a random session identifier that changes when the app launches or after an hour of inactivity. Yaprflow does not send a persistent device identifier, audio, transcript text, vocabulary, feedback messages, the active app name, or free-form error text. Turning telemetry off stops new events and cancels pending requests. The telemetry service receives ordinary network information needed to process requests; see <a href="https://aptabase.com/legal/privacy" target="_blank" rel="noopener">Aptabase's privacy policy</a>.</p>
       <p>Telemetry is only available in Mac builds configured with an Aptabase app key. It is not included in the iOS source app.</p>
     </section>
 

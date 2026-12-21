@@ -24,10 +24,6 @@ struct TelemetryCoreTests {
                 == ["reason": "microphone"])
         #expect(TelemetryEvent.featureOpened(.meetingNotes).properties
                 == ["feature": "meeting_notes"])
-        #expect(TelemetryEvent.aiSummaryFailed(.openRouter, .provider).properties
-                == ["provider": "openRouter", "reason": "provider"])
-        #expect(TelemetryEvent.aiSummaryFailed(.openAI, .rateLimit).properties
-                == ["provider": "openAI", "reason": "rate_limit"])
         #expect(TelemetryEvent.feedbackDraftOpened.properties.isEmpty)
         #expect(TelemetryEvent.previousRunInterrupted.properties.isEmpty)
     }

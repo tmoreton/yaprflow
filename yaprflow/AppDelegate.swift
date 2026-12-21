@@ -52,7 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
         installStatusItem()
-        if !isPreviewSmokeTest {
+        if !isPreviewSmokeTest && !isMeetingSmokeTest {
             Telemetry.shared.beginRun()
         }
         if !isPreviewSmokeTest && !isMeetingSmokeTest {
@@ -64,7 +64,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         #endif
         TranscriptionController.shared.prepareVoiceDetector()
-        let hotkeyRegistered = registerHotkey()
+        let hotkeyRegistered = !isMeetingSmokeTest && !isPreviewSmokeTest && registerHotkey()
 
         // Parakeet is warmed above so the first hotkey press avoids its Core ML
         // graph-loading cost; idle and memory-pressure paths still release it.
@@ -79,7 +79,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         #if DEBUG
         if isMeetingNotesPreview {
-            MeetingNotesWindowController.show()
+            LibraryWindowController.show()
         } else if isSettingsPreview {
             SettingsWindowController.show()
         }
@@ -87,14 +87,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
 
         if isMeetingNotesSmokeTest {
-            MeetingNotesWindowController.show()
+            LibraryWindowController.show()
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(350))
-                let windowPassed = MeetingNotesWindowController.isVisibleForSmokeTest
-                MeetingNotesWindowController.show(selection: .liveMeeting)
+                let windowPassed = LibraryWindowController.isVisibleForSmokeTest
+                MeetingNotesWindowController.show()
                 try? await Task.sleep(for: .milliseconds(200))
                 let workspacePassed = MeetingNotesWindowController.isVisibleForSmokeTest
-                    && MeetingNotesWindowController.selectionForSmokeTest == .liveMeeting
                 SettingsWindowController.show()
                 try? await Task.sleep(for: .milliseconds(200))
                 let settingsVisible = SettingsWindowController.isVisibleForSmokeTest
@@ -103,7 +102,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 // when another signed Yaprflow copy is already active. Window
                 // visibility is the deterministic behavior under test here.
                 let settingsPassed = settingsVisible
-                MeetingNotesWindowController.show(selection: .liveMeeting)
                 let persistencePassed = MeetingStore.runPersistenceSmokeTest()
                 let passed = windowPassed && workspacePassed && settingsPassed && persistencePassed
                 let output = "YAPRFLOW_MEETING_NOTES_SMOKE_TEST=\(passed ? "PASS" : "FAIL") window=\(windowPassed) workspace=\(workspacePassed) settingsVisible=\(settingsVisible) settingsKey=\(settingsKey) persistence=\(persistencePassed)\n"
@@ -129,13 +127,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             queue: .main
         ) { _ in
             MainActor.assumeIsolated {
-                let config = AppState.shared.hotkey
-                GlobalHotkey.shared.register(keyCode: config.keyCode, modifiers: config.modifiers)
-                let meetingConfig = HotkeyConfig.meetingNotesHotkey
-                GlobalHotkey.shared.registerMeetingNotes(
-                    keyCode: meetingConfig.keyCode,
-                    modifiers: meetingConfig.modifiers
-                )
+                _ = self.registerHotkey()
             }
         }
 
@@ -170,6 +162,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 NSApp.terminate(nil)
             }
         }
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        let meeting = MeetingSessionController.shared
+        let dictation = TranscriptionController.shared
+        guard meeting.isBusy || dictation.isBusy || meeting.saveError != nil else { return .terminateNow }
+        GlobalHotkey.shared.unregister()
+        Task {
+            let saved = await meeting.finishForQuit()
+            await dictation.finishForQuit()
+            if !saved {
+                _ = registerHotkey()
+                let alert = NSAlert()
+                alert.messageText = "Couldn’t save the meeting"
+                alert.informativeText = "Yaprflow will stay open. Use Retry Save in the menu bar."
+                alert.runModal()
+            }
+            sender.reply(toApplicationShouldTerminate: saved)
+        }
+        return .terminateLater
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -380,11 +392,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
 
+        if case let .failed(message) = meetingPhase {
+            button.image = Self.statusItemImage(tint: .systemOrange)
+            button.toolTip = message
+            button.setAccessibilityLabel(message)
+            return
+        }
         switch status {
         case let .preparing(message):
             button.image = Self.statusItemImage(tint: .systemYellow)
             button.toolTip = "Yaprflow: \(message)"
             button.setAccessibilityLabel("Yaprflow is preparing to record: \(message)")
+        case .finishing:
+            button.image = Self.statusItemImage(tint: .systemYellow)
+            button.toolTip = "Finishing dictation"
+            button.setAccessibilityLabel("Finishing dictation")
         case .listening:
             break // Handled above so recording always wins.
         case let .error(message):
@@ -440,85 +462,65 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     /// the latest state without needing manual Combine wiring into AppKit.
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-
-        let quickDictationIsActive: Bool
-        switch AppState.shared.status {
-        case .preparing, .listening:
-            quickDictationIsActive = true
-        default:
-            quickDictationIsActive = false
+        let state = AppState.shared
+        let session = MeetingSessionController.shared
+        func action(_ title: String, _ symbol: String, _ selector: Selector,
+                    shortcut: String? = nil, enabled: Bool = true) {
+            let item = NSMenuItem(title: title, action: selector, keyEquivalent: "")
+            item.target = self
+            item.isEnabled = enabled
+            item.view = CaptureModeMenuItemView(
+                symbolName: symbol, title: title, accessoryTitle: shortcut,
+                target: self, action: selector, isEnabled: { enabled }
+            )
+            menu.addItem(item)
         }
-
-        let meetingPhase = MeetingSessionController.shared.phase
-        let meetingIsCapturing = meetingPhase.isCapturing
-        let meetingIsBusy: Bool
-        switch meetingPhase {
-        case .preparing, .finalizing:
-            meetingIsBusy = true
-        default:
-            meetingIsBusy = false
+        if session.phase.isCapturing {
+            action("Stop Meeting", "stop.fill", #selector(toggleMeeting), shortcut: state.meetingHotkey.displayString)
+            action(session.isPaused ? "Resume" : "Pause", session.isPaused ? "play.fill" : "pause.fill", #selector(pauseMeeting))
+            action("Open Notes", "square.and.pencil", #selector(openNotes))
+            if session.saveError != nil { action("Retry Save", "arrow.clockwise", #selector(retrySave)) }
+        } else if session.isPreparing {
+            action("Cancel Meeting", "xmark", #selector(toggleMeeting), shortcut: state.meetingHotkey.displayString)
+        } else if session.isFinishing {
+            action("Saving Meeting…", "clock", #selector(toggleMeeting), enabled: false)
+        } else {
+            let listening = state.status == .listening
+            let preparing: Bool
+            if case .preparing = state.status { preparing = true } else { preparing = false }
+            let title = listening ? "Stop Dictation" : preparing ? "Cancel Dictation" : "Start Dictation"
+            action(title, listening ? "stop.fill" : "mic.fill", #selector(toggleTranscription),
+                   shortcut: state.hotkey.displayString, enabled: session.saveError == nil)
+            if session.saveError != nil {
+                action("Retry Save", "arrow.clockwise", #selector(retrySave))
+            } else {
+                action(listening ? "Add Mac Audio…" : "Start Meeting", "person.2.fill",
+                       #selector(toggleMeeting), shortcut: state.meetingHotkey.displayString,
+                       enabled: !preparing && state.status != .finishing)
+            }
+            if case .failed = session.phase, session.meeting.endedAt == nil && !listening && !session.microphoneOnly && !session.needsMicrophoneAccess {
+                action("Start Mic-Only Meeting", "mic", #selector(micOnlyMeeting))
+            }
         }
-
-        let quickTitle = quickDictationIsActive ? "Stop Dictation" : "Dictation"
-        let quickItem = NSMenuItem(
-            title: quickTitle,
-            action: #selector(toggleTranscription),
-            keyEquivalent: ""
+        menu.addItem(.separator())
+        action("Library", "books.vertical", #selector(showLibrary))
+        menu.addItem(.separator())
+        let footer = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+        footer.view = BottomMenuActionsView(
+            target: self, settingsAction: #selector(showSettings), quitAction: #selector(quit)
         )
-        quickItem.target = self
-        quickItem.view = CaptureModeMenuItemView(
-            symbolName: quickDictationIsActive ? "stop.circle.fill" : "mic.fill",
-            title: quickTitle,
-            accessoryTitle: AppState.shared.hotkey.displayString,
-            target: self,
-            action: #selector(toggleTranscription),
-            isEnabled: { !meetingIsCapturing && !meetingIsBusy }
-        )
-        quickItem.isEnabled = !meetingIsCapturing && !meetingIsBusy
-        menu.addItem(quickItem)
-
-        let meetingItem = NSMenuItem(
-            title: "Meeting Notes",
-            action: #selector(showMeetingNotes),
-            keyEquivalent: ""
-        )
-        meetingItem.target = self
-        meetingItem.view = CaptureModeMenuItemView(
-            symbolName: "person.2.wave.2",
-            title: "Meeting Notes",
-            accessoryTitle: HotkeyConfig.meetingNotesHotkey.displayString,
-            target: self,
-            action: #selector(showMeetingNotes),
-            isEnabled: { !quickDictationIsActive && !meetingIsBusy }
-        )
-        meetingItem.isEnabled = !quickDictationIsActive && !meetingIsBusy
-        menu.addItem(meetingItem)
-
-        menu.addItem(NSMenuItem.separator())
-
-        let footerItem = NSMenuItem()
-        footerItem.view = BottomMenuActionsView(
-            target: self,
-            settingsAction: #selector(showSettings),
-            quitAction: #selector(quit)
-        )
-        menu.addItem(footerItem)
+        menu.addItem(footer)
     }
 
     @objc private func quit() { NSApp.terminate(nil) }
-
-    @objc private func toggleTranscription() {
-        log.info("Dictation menu action activated")
-        TranscriptionController.shared.toggle()
-    }
-
-    @objc private func showMeetingNotes() {
-        MeetingNotesWindowController.show(selection: .liveMeeting)
-    }
-
-    @objc private func showSettings() {
-        SettingsWindowController.show()
-    }
+    @objc private func toggleTranscription() { TranscriptionController.shared.toggle() }
+    @objc private func toggleMeeting() { MeetingSessionController.shared.toggle() }
+    @objc private func pauseMeeting() { MeetingSessionController.shared.togglePause() }
+    @objc private func retrySave() { MeetingSessionController.shared.retrySave() }
+    @objc private func micOnlyMeeting() { MeetingSessionController.shared.start(microphoneOnly: true) }
+    @objc private func openNotes() { MeetingNotesWindowController.show() }
+    @objc private func showLibrary() { LibraryWindowController.show() }
+    @objc private func showSettings() { SettingsWindowController.show() }
 
     private func registerHotkey() -> Bool {
         GlobalHotkey.onFire = {
@@ -530,7 +532,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         GlobalHotkey.onMeetingNotesFire = {
             Task { @MainActor in
                 log.info("Meeting Notes hotkey activated")
-                MeetingNotesWindowController.show(selection: .liveMeeting)
+                MeetingSessionController.shared.toggle()
             }
         }
 
@@ -539,20 +541,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             keyCode: config.keyCode,
             modifiers: config.modifiers
         )
-        let meetingConfig = HotkeyConfig.meetingNotesHotkey
+        let meetingConfig = AppState.shared.meetingHotkey
         let meetingNotesRegistered = GlobalHotkey.shared.registerMeetingNotes(
             keyCode: meetingConfig.keyCode,
             modifiers: meetingConfig.modifiers
         )
-        if !quickDictationRegistered {
-            AppState.shared.status = .error(
-                "Dictation shortcut unavailable. Quit any other Yaprflow copy, then reopen the app."
-            )
-        } else if !meetingNotesRegistered {
-            AppState.shared.status = .error(
-                "Meeting Notes shortcut ⌘M is unavailable. Quit any other Yaprflow copy, then reopen the app."
-            )
-        }
+        let state = AppState.shared
+        if let previous = state.shortcutError, state.status == .error(previous) { state.status = .idle }
+        state.shortcutError = !quickDictationRegistered ? "Dictation shortcut \(config.displayString) is unavailable."
+            : !meetingNotesRegistered ? "Meeting shortcut \(meetingConfig.displayString) is unavailable." : nil
+        if let message = state.shortcutError, state.status == .idle { state.status = .error(message) }
         return quickDictationRegistered && meetingNotesRegistered
     }
 

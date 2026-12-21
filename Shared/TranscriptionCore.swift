@@ -227,7 +227,7 @@ public enum TranscriptSegments {
         }
     }
 
-    public static func capitalizingFirstLetter(in text: String) -> String {
+    nonisolated public static func capitalizingFirstLetter(in text: String) -> String {
         guard let index = text.firstIndex(where: { $0.isLetter }) else { return text }
         var result = text
         result.replaceSubrange(index...index, with: text[index].uppercased())
@@ -363,4 +363,19 @@ public enum RecordingLifecyclePhase: Equatable, Hashable, Sendable {
     case starting(UInt)
     case recording(UInt)
     case stopping(UInt)
+}
+
+/// Pause at the audio callback, before either FIFO. Buffered audio from a
+/// paused interval must not be transcribed after an immediate Resume.
+nonisolated final class CaptureGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var paused = false
+
+    var acceptsAudio: Bool {
+        lock.withLock { !paused }
+    }
+
+    func setPaused(_ value: Bool) {
+        lock.withLock { paused = value }
+    }
 }

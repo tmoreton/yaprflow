@@ -8,229 +8,122 @@ struct SettingsView: View {
     @ObservedObject private var updater = AppUpdater.shared
     #endif
     @State private var isShowingFeedback = false
-    @State private var showsAdvancedSettings = false
     @State private var errorMessage: String?
     @State private var hasAccessibilityAccess = InputAutomation.hasAccessibilityAccess
     @State private var hasPostEventAccess = InputAutomation.hasPostEventAccess
+    @State private var page = "General"
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                settingsGroup("General") {
-                    VStack(spacing: 0) {
-                        HStack(spacing: 12) {
-                            settingLabel("Desktop preview", detail: "Show finalized text after each pause.")
-                            Spacer(minLength: 16)
-                            Toggle("Desktop preview", isOn: desktopPreviewBinding)
-                                .labelsHidden()
-                                .toggleStyle(.switch)
-                        }
-                        .padding(.vertical, 9)
-
-                        Divider()
-
-                        HStack(spacing: 12) {
-                            settingLabel(
-                                "Auto-paste",
-                                detail: autoPasteDetail
-                            )
-                            Spacer(minLength: 16)
-                            VStack(alignment: .trailing, spacing: 4) {
-                                Toggle("Auto-paste", isOn: autoPasteBinding)
-                                    .labelsHidden()
-                                    .toggleStyle(.switch)
-
-                                if appState.isAutoPasteEnabled && !hasPostEventAccess {
-                                    Button("Allow Access") {
-                                        InputAutomation.requestPostEventAccess()
-                                    }
-                                    .buttonStyle(.link)
-                                    .font(.caption)
-                                }
-                            }
-                        }
-                        .padding(.vertical, 9)
-
-                        Divider()
-
-                        HStack(spacing: 12) {
-                            settingLabel(
-                                "Copied text",
-                                detail: "Polished applies local cleanup; Exact keeps the recognized wording."
-                            )
-                            Spacer(minLength: 16)
-                            Picker("Copied text style", selection: $appState.dictationMode) {
-                                ForEach(DictationMode.allCases, id: \.self) { mode in
-                                    Text(mode.displayName).tag(mode)
-                                }
-                            }
-                            .labelsHidden()
-                            .pickerStyle(.menu)
-                            .frame(width: 118)
-                        }
-                        .padding(.vertical, 9)
-
-                        Divider()
-
-                        HStack(spacing: 12) {
-                            settingLabel("Dictation", detail: dictationShortcutDetail)
-                            Spacer(minLength: 16)
-                            VStack(alignment: .trailing, spacing: 4) {
-                                HotkeyRecorder(hotkey: appState.hotkey)
-                                    .frame(width: 118, height: 28)
-
-                                if appState.hotkey.isModifierOnly && !hasAccessibilityAccess {
-                                    Button("Allow Access") {
-                                        InputAutomation.requestAccessibilityAccess()
-                                    }
-                                    .buttonStyle(.link)
-                                    .font(.caption)
-                                }
-                            }
-                        }
-                        .padding(.vertical, 9)
-
-                        Divider()
-
-                        HStack(spacing: 12) {
-                            settingLabel(
-                                "Vocabulary",
-                                detail: "Teach Yaprflow names, acronyms, and preferred spellings."
-                            )
-                            Spacer(minLength: 16)
-                            Button("Open File") {
-                                openVocabularyFile()
-                            }
-                        }
-                        .padding(.vertical, 9)
-                    }
-                }
-
-                settingsGroup("AI") {
-                    AIProviderSettingsView()
-                }
-
-                DisclosureGroup(isExpanded: $showsAdvancedSettings) {
-                    FeatureCard {
-                        PromptPresetSettingsView()
-                    }
-                    .padding(.top, 8)
-                } label: {
-                    Text("Advanced")
-                        .font(.headline)
-                }
-
-                settingsGroup("Privacy") {
-                    VStack(alignment: .leading, spacing: 7) {
-                        HStack(spacing: 12) {
-                            Text("Share anonymous usage counts")
-                                .font(.callout.weight(.medium))
-                            Spacer(minLength: 16)
-                            Toggle("Share anonymous usage counts", isOn: $telemetry.isEnabled)
-                                .labelsHidden()
-                                .toggleStyle(.switch)
-                                .disabled(!telemetry.isConfigured && !telemetry.isEnabled)
-                        }
-
-                        Text(telemetry.isConfigured
-                             ? "Includes feature and broad error counts—never audio, transcript text, prompts, or app names."
-                             : "Telemetry is not included in this build.")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    .padding(.vertical, 5)
-                }
-
-                settingsGroup("Updates") {
-                    updateSettings
-                }
-
-                HStack(spacing: 18) {
-                    Button("Send feedback") {
-                        Telemetry.shared.track(.featureOpened(.feedback))
-                        isShowingFeedback = true
-                    }
-                    .buttonStyle(.link)
-
-                    if let privacyURL = URL(string: "https://yaprflow.com/privacy.html") {
-                        Link("Privacy", destination: privacyURL)
-                    }
-
-                    Button("Acknowledgements") {
-                        AcknowledgementsWindowController.show()
-                    }
-                    .buttonStyle(.link)
-
-                    Spacer()
-                }
-                .font(.caption)
+        VStack(spacing: 0) {
+            Picker("Settings", selection: $page) {
+                ForEach(["General", "Privacy", "About"], id: \.self) { Text($0).tag($0) }
             }
-            .padding(22)
-            .frame(maxWidth: 760)
-            .frame(maxWidth: .infinity)
+            .labelsHidden()
+            .pickerStyle(.segmented)
+            .frame(width: 300)
+            .padding(.top, 15)
+            Form {
+                switch page {
+                case "Privacy": privacy
+                case "About": about
+                default: general
+                }
+            }.formStyle(.grouped)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(nsColor: .windowBackgroundColor))
-        .onAppear {
-            hasAccessibilityAccess = InputAutomation.hasAccessibilityAccess
-            hasPostEventAccess = InputAutomation.hasPostEventAccess
-        }
+        .frame(minWidth: 500, minHeight: 390)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             hasAccessibilityAccess = InputAutomation.hasAccessibilityAccess
             hasPostEventAccess = InputAutomation.hasPostEventAccess
         }
-        .sheet(isPresented: $isShowingFeedback) {
-            FeedbackView()
-                .frame(minWidth: 620, minHeight: 600)
-        }
-        .alert(
-            "Couldn’t open vocabulary",
-            isPresented: Binding(
-                get: { errorMessage != nil },
-                set: { if !$0 { errorMessage = nil } }
-            )
-        ) {
-            Button("OK") { errorMessage = nil }
-        } message: {
+        .sheet(isPresented: $isShowingFeedback) { FeedbackView().frame(minWidth: 620, minHeight: 600) }
+        .alert("Couldn’t open the file", isPresented: Binding(
+            get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } }
+        )) { Button("OK") { errorMessage = nil } } message: {
             Text(errorMessage ?? "Please try again.")
         }
     }
 
-    private func settingsGroup<Content: View>(
-        _ title: String,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title)
-                .font(.headline)
-            FeatureCard {
-                content()
+    @ViewBuilder
+    private var general: some View {
+        Section("Shortcuts") {
+            LabeledContent("Start or stop dictation") {
+                HotkeyRecorder(hotkey: appState.hotkey).frame(width: 118, height: 28)
+            }
+            LabeledContent("Start or stop meeting") {
+                HotkeyRecorder(hotkey: appState.meetingHotkey, meeting: true).frame(width: 118, height: 28)
+            }
+            if let message = appState.shortcutError { Text(message).foregroundStyle(.orange) }
+            if appState.hotkey.isModifierOnly && !hasAccessibilityAccess {
+                Button("Allow Accessibility for dictation") { InputAutomation.requestAccessibilityAccess() }
+            }
+        }
+        Section {
+            Picker("Recording overlay", selection: $appState.overlayStyle) {
+                ForEach(OverlayStyle.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }
+            Toggle("Paste after copying dictation", isOn: autoPasteBinding)
+            if appState.isAutoPasteEnabled && !hasPostEventAccess {
+                Button("Allow Accessibility for auto-paste") { InputAutomation.requestPostEventAccess() }
+            }
+            Picker("Copied text", selection: $appState.dictationMode) {
+                Text("Exact").tag(DictationMode.exact)
+                Text("Clean up punctuation").tag(DictationMode.polished)
+            }
+            LabeledContent("Vocabulary") { Button("Open File", action: openVocabularyFile) }
+        }
+    }
+
+    @ViewBuilder
+    private var privacy: some View {
+        Section("Audio access") {
+            permissionLink("Microphone", pane: "Privacy_Microphone")
+            permissionLink("Screen & System Audio", pane: "Privacy_ScreenCapture")
+            Toggle("Include Mac audio in new meetings", isOn: $appState.includeMacAudio)
+            Text("Meetings always use your microphone. Pause discards incoming audio while the devices remain connected.")
+                .font(.callout).foregroundStyle(.secondary)
+        }
+        Section("On this Mac") {
+            Text("Transcripts and typed notes stay on this Mac. Yaprflow doesn’t save audio.")
+            HStack {
+                Button("Dictations") { reveal { try AppState.shared.transcriptsDirectory() } }
+                Button("Meetings") { reveal { try MeetingStore.shared.meetingsDirectory() } }
+            }
+        }
+        if telemetry.isConfigured {
+            Section {
+                Toggle("Share anonymous usage counts", isOn: $telemetry.isEnabled)
+                Text("Includes feature and error counts. Excludes audio, text and app names.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
         }
     }
 
-    private func settingLabel(_ title: String, detail: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title)
-                .font(.callout.weight(.medium))
-            Text(detail)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+    @ViewBuilder
+    private var about: some View {
+        Section("Yaprflow") { updateSettings }
+        Section {
+            Button("Send Feedback") {
+                Telemetry.shared.track(.featureOpened(.feedback))
+                isShowingFeedback = true
+            }
+            Link("Privacy Policy", destination: URL(string: "https://yaprflow.com/privacy.html")!)
+            Button("Acknowledgements") { AcknowledgementsWindowController.show() }
         }
     }
 
-    private var autoPasteDetail: String {
-        if appState.isAutoPasteEnabled && !hasPostEventAccess {
-            return "Accessibility access is required to paste at the current cursor."
+    private func permissionLink(_ name: String, pane: String) -> some View {
+        LabeledContent(name) {
+            Button("Open Settings") {
+                if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)") {
+                    NSWorkspace.shared.open(url)
+                }
+            }
         }
-        return "Paste finished dictation at the current cursor after copying it."
     }
 
-    private var dictationShortcutDetail: String {
-        if appState.hotkey.isModifierOnly && !hasAccessibilityAccess {
-            return "Accessibility access is required for a modifier-only shortcut."
-        }
-        return "Start or stop from any app; a modifier can be used by itself."
+    private func reveal(_ location: () throws -> URL) {
+        do { NSWorkspace.shared.open(try location()) }
+        catch { errorMessage = error.localizedDescription }
     }
 
     private var autoPasteBinding: Binding<Bool> {
@@ -319,13 +212,6 @@ struct SettingsView: View {
     }
     #endif
 
-    private var desktopPreviewBinding: Binding<Bool> {
-        Binding(
-            get: { appState.isDesktopPreviewEnabled },
-            set: { appState.isDesktopPreviewEnabled = $0 }
-        )
-    }
-
     private func openVocabularyFile() {
         do {
             NSWorkspace.shared.open(try appState.vocabularyFileURL())
@@ -340,8 +226,8 @@ struct SettingsView: View {
 enum SettingsWindowController {
     private static let window = FeatureWindowController(
         title: "Settings",
-        contentSize: NSSize(width: 780, height: 700),
-        minimumSize: NSSize(width: 640, height: 520),
+        contentSize: NSSize(width: 560, height: 465),
+        minimumSize: NSSize(width: 520, height: 430),
         usesTransparentTitlebar: false
     ) {
         SettingsView()
@@ -354,86 +240,6 @@ enum SettingsWindowController {
 
     static var isVisibleForSmokeTest: Bool { window.isVisibleForSmokeTest }
     static var isKeyForSmokeTest: Bool { window.isKeyForSmokeTest }
-}
-
-private struct PromptPresetSettingsView: View {
-    @State private var selectedPresetID = LibraryPromptCatalog.structuredBrief.id
-    @State private var prompt = ""
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Output prompts")
-                        .font(.callout.weight(.medium))
-                    Text("Meeting notes and dictations; Polished Dictation is dictation-only.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 16)
-                Picker("Output prompt", selection: $selectedPresetID) {
-                    ForEach(LibraryPromptCatalog.dictationPresets) { preset in
-                        Label(preset.title, systemImage: preset.systemImage).tag(preset.id)
-                    }
-                }
-                .labelsHidden()
-                .pickerStyle(.menu)
-                .frame(width: 190)
-            }
-
-            TextEditor(text: promptBinding)
-                .font(.callout)
-                .scrollContentBackground(.hidden)
-                .padding(7)
-                .frame(minHeight: 130, maxHeight: 180)
-                .background(.background, in: RoundedRectangle(cornerRadius: 7))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 7)
-                        .stroke(.separator, lineWidth: 1)
-                }
-                .accessibilityLabel("\(selectedPreset.title) prompt")
-
-            HStack {
-                Text("Changes save automatically.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Button("Reset to Default") {
-                    LibraryPromptPreferences.reset(presetID: selectedPreset.id)
-                    prompt = selectedPreset.prompt
-                    notifyPromptChange()
-                }
-            }
-        }
-        .padding(.vertical, 5)
-        .onAppear(perform: loadPrompt)
-        .onChange(of: selectedPresetID) { _, _ in loadPrompt() }
-    }
-
-    private var selectedPreset: LibraryPromptPreset {
-        LibraryPromptCatalog.itemPreset(id: selectedPresetID)
-    }
-
-    private var promptBinding: Binding<String> {
-        Binding(
-            get: { prompt },
-            set: { newValue in
-                prompt = newValue
-                LibraryPromptPreferences.setPrompt(newValue, for: selectedPreset.id)
-                notifyPromptChange()
-            }
-        )
-    }
-
-    private func loadPrompt() {
-        let preset = LibraryPromptCatalog.itemPreset(id: selectedPresetID)
-        selectedPresetID = preset.id
-        prompt = LibraryPromptPreferences.prompt(for: preset.id)
-    }
-
-    private func notifyPromptChange() {
-        NotificationCenter.default.post(name: .yaprflowPromptPresetsChanged, object: nil)
-    }
 }
 
 @MainActor

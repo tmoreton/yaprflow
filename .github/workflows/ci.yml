@@ -32,6 +32,9 @@ jobs:
       - name: Test shared Swift code
         run: swift test
 
+      - name: Exercise Mac Library and shortcuts
+        run: scripts/macos-library-smoke.sh
+
       - name: Exercise iOS meeting persistence
         run: scripts/ios-meeting-store-smoke.sh
 

@@ -24,7 +24,7 @@ final class NotchOverlayWindowController: NSWindowController, NSWindowDelegate {
         let initialSize = NotchOverlayLayout.size(for: AppState.shared.status)
         let window = NotchOverlayWindow(
             contentRect: NSRect(origin: .zero, size: initialSize),
-            styleMask: [.borderless],
+            styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
         )
@@ -51,12 +51,15 @@ final class NotchOverlayWindowController: NSWindowController, NSWindowDelegate {
         // `show()` call at recording startup. This also makes changing the
         // setting take effect immediately during an active transcription.
         stateCancellable = AppState.shared.$status
-            .combineLatest(AppState.shared.$isDesktopPreviewEnabled)
-            .removeDuplicates { previous, current in
-                previous.0 == current.0 && previous.1 == current.1
-            }
-            .sink { [weak self] status, isEnabled in
-                self?.synchronizeVisibility(status: status, isEnabled: isEnabled)
+            .combineLatest(AppState.shared.$isDesktopPreviewEnabled,
+                           AppState.shared.$overlayStyle,
+                           MeetingSessionController.shared.$phase)
+            .sink { [weak self] status, enabled, _, phase in
+                if enabled && (status != .idle || phase != .idle) {
+                    self?.show(force: true)
+                } else {
+                    self?.hide(immediately: !enabled)
+                }
             }
     }
 
@@ -147,14 +150,6 @@ final class NotchOverlayWindowController: NSWindowController, NSWindowDelegate {
         return !window.isVisible || window.alphaValue < 0.01
     }
 
-    private func synchronizeVisibility(status: TranscriptionStatus, isEnabled: Bool) {
-        if isEnabled, status != .idle {
-            show(force: true)
-        } else {
-            hide(immediately: !isEnabled)
-        }
-    }
-
     private func prepareForDisplay(_ window: NSWindow) {
         let size = NotchOverlayLayout.size(for: AppState.shared.status)
         if window.frame.size != size {
@@ -203,7 +198,8 @@ final class NotchOverlayWindowController: NSWindowController, NSWindowDelegate {
 
     private func positionOnScreenIfNeeded(_ window: NSWindow, preferredScreen: NSScreen?) {
         let isAlreadyOnScreen = NSScreen.screens.contains { $0.visibleFrame.intersects(window.frame) }
-        guard !hasPositionedWindow || !isAlreadyOnScreen, let screen = preferredScreen else { return }
+        guard let screen = preferredScreen else { return }
+        if hasPositionedWindow && isAlreadyOnScreen && screen.visibleFrame.contains(window.frame) { return }
         let w = window.frame.width
         let h = window.frame.height
         let x = screen.frame.midX - w / 2
@@ -231,7 +227,7 @@ final class NotchOverlayWindowController: NSWindowController, NSWindowDelegate {
     }
 }
 
-private final class NotchOverlayWindow: NSWindow {
+private final class NotchOverlayWindow: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
 }

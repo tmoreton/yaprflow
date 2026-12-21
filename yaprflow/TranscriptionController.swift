@@ -218,13 +218,27 @@ final class TranscriptionController {
         memoryPressureSource.resume()
     }
 
+    var isListening: Bool { isActive }
+    var isBusy: Bool { isStarting || isActive || isStopping }
+
+    func finishForMeeting() async -> String {
+        guard isActive else { return "" }
+        await stop(forMeeting: true)
+        return TranscriptSegments.capitalizingFirstLetter(in: confirmedText.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    func finishForQuit() async {
+        startRequested = false
+        if isActive { await stop() }
+        while isStarting || isStopping { try? await Task.sleep(for: .milliseconds(25)) }
+    }
+
     func toggle() {
-        if MeetingSessionController.shared.isRecording {
-            state.status = .error("Stop Meeting Notes before starting dictation")
-            return
-        }
         log.info("Recording toggle requested (active: \(self.isActive, privacy: .public), starting: \(self.isStarting, privacy: .public), stopping: \(self.isStopping, privacy: .public))")
         Task { @MainActor in
+            let meeting = MeetingSessionController.shared
+            guard !meeting.isBusy, !meeting.confirming, meeting.saveError == nil else { return }
+            meeting.dismissResult()
             if isActive {
                 startRequested = false
                 await stop()
@@ -388,6 +402,7 @@ final class TranscriptionController {
         case .idle: return "idle"
         case let .preparing(message): return message
         case .listening: return "listening"
+        case .finishing: return "finishing"
         case .copied: return "copied"
         case .pasted: return "pasted"
         case let .error(message): return message
@@ -411,6 +426,8 @@ final class TranscriptionController {
         modelUnloadTask?.cancel()
         modelUnloadTask = nil
         confirmedText = ""
+        state.lastPhrase = ""
+        state.longDictationURL = nil
         vocabularyReplacementCount = 0
         transcriptProcessor = state.makeTranscriptProcessor()
         sessionSourceApplication = Self.frontmostApplicationName()
@@ -512,13 +529,14 @@ final class TranscriptionController {
         }
     }
 
-    private func stop(reason: StopReason = .userInitiated) async {
+    private func stop(reason: StopReason = .userInitiated, forMeeting: Bool = false) async {
         guard case .recording(let generation) = lifecycle else { return }
         lifecycle = .stopping(generation)
         defer {
             lifecycle = .idle
             if startRequested {
                 Task { @MainActor [weak self] in
+                    guard self?.startRequested == true, !MeetingSessionController.shared.isBusy else { return }
                     await self?.start()
                 }
             }
@@ -527,7 +545,7 @@ final class TranscriptionController {
         autoHideTask?.cancel()
         capture.stop()
         state.audioLevel = 0
-        state.status = .idle
+        state.status = forMeeting ? .idle : .finishing
 
         // AudioCapture.stop() drains callbacks already executing. Finish the
         // matching generation only after that barrier, then let the one FIFO
@@ -591,6 +609,13 @@ final class TranscriptionController {
         lastFinalizedAudioEnd = 0
         recognizerStreamHasLeadingOverlap = false
 
+        if forMeeting {
+            // Preserve the earlier mic text inside this meeting. No paste,
+            // clipboard change, or separate dictation archive is appropriate.
+            usesVoiceDetectorForCurrentSession = false
+            transcriptProcessor = nil
+            return
+        }
         if suppressTranscriptSideEffectsForSmokeTest {
             if finalText.isEmpty {
                 state.status = .error("No speech detected")
@@ -613,6 +638,7 @@ final class TranscriptionController {
                         sourceApplication: sessionSourceApplication,
                         vocabularyReplacementCount: vocabularyReplacementCount
                     )
+                    if capturedSeconds < 180 { state.longDictationURL = nil }
                 } catch {
                     state.status = .error("Copied, but couldn’t save transcript history")
                     telemetryFailure = .archive
@@ -639,10 +665,10 @@ final class TranscriptionController {
                             // Only claim success after NSPasteboard accepted
                             // the finalized transcript.
                             state.status = .copied
-                            scheduleAutoHide(after: 1.2)
+                            scheduleAutoHide(after: state.longDictationURL == nil ? 1.2 : 5)
                         case .pasted:
                             state.status = .pasted
-                            scheduleAutoHide(after: 1.2)
+                            scheduleAutoHide(after: state.longDictationURL == nil ? 1.2 : 5)
                         case .permissionRequired:
                             state.status = .error(
                                 "Copied; allow Accessibility access to paste automatically"
@@ -939,6 +965,7 @@ final class TranscriptionController {
                 to: confirmedText,
                 deduplicatingLeadingOverlap: deduplicatingLeadingOverlap
             )
+            state.lastPhrase = String(confirmedText.suffix(160))
             vocabularyReplacementCount += processed.vocabularyReplacementCount
         }
     }
@@ -1220,7 +1247,8 @@ final class TranscriptionController {
     }
 
     private func releaseModelsIfIdle(reason: String) {
-        guard !isActive,
+        guard !MeetingSessionController.shared.isBusy,
+              !isActive,
               !isStarting,
               !isStopping,
               speechRecognizerLoadingTask == nil,

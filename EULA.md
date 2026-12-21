@@ -48,9 +48,9 @@ cannot be waived under applicable law. Apple handles Mac App Store refunds under
 ## Warranty and liability
 
 To the maximum extent permitted by law, Yaprflow is provided "as is" without
-warranties of uninterrupted or error-free operation. Review transcripts and
-AI-generated output before relying on them. To the maximum extent permitted by
-law, Yaprflow's total liability arising from a direct purchase is limited to
+warranties of uninterrupted or error-free operation. Review transcripts
+before relying on them. To the maximum extent permitted by law,
+Yaprflow's total liability arising from a direct purchase is limited to
 the amount paid for that purchase. These limits do not apply where applicable
 law does not allow them.
 

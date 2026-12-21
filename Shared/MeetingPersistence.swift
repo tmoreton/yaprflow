@@ -1,6 +1,6 @@
 import Foundation
 
-public struct MeetingStorageIssue: Equatable, Sendable {
+nonisolated public struct MeetingStorageIssue: Equatable, Sendable {
     public let fileName: String
     public let recoveryDirectoryName: String
     public let reason: String
@@ -12,7 +12,7 @@ public struct MeetingStorageIssue: Equatable, Sendable {
     }
 }
 
-public struct MeetingStorageLoadResult: Equatable, Sendable {
+nonisolated public struct MeetingStorageLoadResult: Equatable, Sendable {
     public let meetings: [MeetingRecord]
     public let issues: [MeetingStorageIssue]
 
@@ -24,7 +24,7 @@ public struct MeetingStorageLoadResult: Equatable, Sendable {
 
 /// Owns the on-disk representation shared by the Mac and iOS meeting stores.
 /// Platform stores remain responsible for published UI state and deletion policy.
-public final class MeetingRecordDiskStore {
+nonisolated public final class MeetingRecordDiskStore {
     public static let recoveryDirectoryName = "Recovery"
 
     private let directory: URL
@@ -42,6 +42,10 @@ public final class MeetingRecordDiskStore {
         decoder.dateDecodingStrategy = .iso8601
     }
 
+    public func read(_ url: URL) throws -> MeetingRecord {
+        try decoder.decode(MeetingRecord.self, from: Data(contentsOf: url))
+    }
+
     public func load() throws -> MeetingStorageLoadResult {
         try prepareDirectory()
         let urls = try fileManager.contentsOfDirectory(
@@ -54,10 +58,8 @@ public final class MeetingRecordDiskStore {
         var issues: [MeetingStorageIssue] = []
         for url in urls where url.pathExtension == "json" {
             do {
-                let data = try Data(contentsOf: url)
-                let decoded = try decoder.decode(MeetingRecord.self, from: data)
-                meetings.append(normalized(decoded))
-            } catch {
+                meetings.append(try read(url))
+            } catch let error as DecodingError {
                 issues.append(quarantine(url, because: error))
             }
         }
@@ -69,9 +71,9 @@ public final class MeetingRecordDiskStore {
     }
 
     @discardableResult
-    public func save(_ meeting: MeetingRecord) throws -> (meeting: MeetingRecord, exportURL: URL) {
+    public func save(_ meeting: MeetingRecord, alreadyReconciled: Bool = false) throws -> (meeting: MeetingRecord, exportURL: URL) {
         try prepareDirectory()
-        let meeting = normalized(meeting)
+        let meeting = alreadyReconciled ? meeting : normalized(meeting)
         let urls = fileURLs(for: meeting.id)
 
         // Write the derived Markdown first and the indexable JSON record last.
@@ -110,14 +112,17 @@ public final class MeetingRecordDiskStore {
     private func normalized(_ meeting: MeetingRecord) -> MeetingRecord {
         var meeting = meeting
         meeting.transcript = MeetingTranscriptReconciler.reconcile(meeting.transcript)
-        if let notes = meeting.generatedNotes {
-            let repaired = MeetingGeneratedNotesParser.repairingEmbeddedPayload(
-                in: notes,
-                validSegmentIDs: Set(meeting.transcript.map(\.id))
-            )
-            meeting.generatedNotes = MeetingGeneratedNotesGrounder.grounded(repaired, in: meeting)
-        }
         return meeting
+    }
+
+    // Never move a file just because a background read raced a write or deletion.
+    public func recoverIfCorrupt(_ url: URL) throws -> MeetingStorageIssue? {
+        do {
+            _ = try read(url)
+            return nil
+        } catch let error as DecodingError {
+            return quarantine(url, because: error)
+        }
     }
 
     private func quarantine(_ jsonURL: URL, because error: Error) -> MeetingStorageIssue {

@@ -1,6 +1,6 @@
 # Yaprflow bundle profile
 
-Last reviewed: September 23, 2026
+Last reviewed December 21, 2026
 
 ## Product
 
@@ -10,7 +10,6 @@ iPad. It does not require a Yaprflow account or retain raw audio.
 ## Supported platforms
 
 - macOS 14 or later for dictation and meeting capture.
-- macOS 26 or later on an eligible Mac for optional Apple Intelligence tools.
 - iOS 17 or later on iPhone and iPad for dictation and microphone-only meeting
   capture.
 
@@ -33,12 +32,11 @@ according to `Shared/TranscriptionCore.swift`.
 
 Mac Dictation provides a global shortcut, live preview, clipboard copy,
 and local Markdown history. Mac Meeting Notes can capture microphone and system
-audio and optionally create generated notes through Apple Intelligence,
-OpenAI, OpenRouter, or Ollama.
+audio. The Library searches both local meeting records and dictations.
 
 iOS Dictation captures from the device microphone, copies final text,
 and retains up to 50 local results. In-person Meeting uses the microphone only,
-supports typed notes and templates, and stores local JSON and Markdown records.
+supports typed notes, and stores local JSON and Markdown records.
 
 Meeting records use the same schema on both platforms but do not sync. The
 canonical feature matrix is [`../PLATFORM_CAPABILITIES.md`](../PLATFORM_CAPABILITIES.md).
@@ -47,8 +45,7 @@ canonical feature matrix is [`../PLATFORM_CAPABILITIES.md`](../PLATFORM_CAPABILI
 
 Speech recognition and voice-activity detection run on-device. Raw audio is
 discarded after transcription. Transcripts, settings, vocabulary, and meeting
-records stay in each app's sandbox unless the user explicitly copies, shares,
-or sends text to an optional Mac AI provider. Yaprflow has no first-party
+records stay in each app's sandbox unless the user explicitly copies or shares text. Yaprflow has no first-party
 account, inference, or storage backend.
 
 ## Distribution

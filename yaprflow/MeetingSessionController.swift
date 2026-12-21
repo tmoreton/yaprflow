@@ -147,6 +147,9 @@ private final class MeetingRecognitionPipeline {
         let meanSquare = samples.reduce(0.0) { $0 + Double($1 * $1) }
             / Double(samples.count)
         recentlyHadAudio = meanSquare > 0.000_025
+        if speaker == .me, AppState.shared.overlayStyle == .waveform {
+            AppState.shared.audioLevel = Double(AudioLevelMeter.normalizedLevel(for: samples))
+        }
         let appendStart = sessionAudio.endIndex
         sessionAudio.append(samples)
 
@@ -339,7 +342,10 @@ final class MeetingSessionController: ObservableObject {
 
     @Published private(set) var phase: MeetingSessionPhase = .idle
     @Published var meeting = MeetingRecord(title: "New meeting")
-    @Published private(set) var elapsed: TimeInterval = 0
+    final class Clock: ObservableObject {
+        @Published fileprivate(set) var elapsed: TimeInterval = 0
+    }
+    let clock = Clock()
 
     private var mePipeline: MeetingRecognitionPipeline?
     private var themPipeline: MeetingRecognitionPipeline?
@@ -360,16 +366,18 @@ final class MeetingSessionController: ObservableObject {
     private var acceptsAudio = false
     #if DEBUG
     private var unreconciledTranscript: [MeetingTranscriptSegment] = []
-    private var suppressAutomaticSummaryForSmokeTest = false
     #endif
 
     private init() {
         let ingress = BoundedAudioIngress(capacity: 512)
         let systemIngress = BoundedSystemAudioIngress(capacity: 512)
+        let gate = CaptureGate()
+        self.gate = gate
         micIngress = ingress
         self.systemIngress = systemIngress
         microphone = AudioCapture(
             bufferHandler: { generation, buffer in
+                guard gate.acceptsAudio else { return }
                 ingress.enqueue(generation: generation, buffer: buffer)
             },
             configurationChangeHandler: { generation in
@@ -379,35 +387,126 @@ final class MeetingSessionController: ObservableObject {
                 }
             }
         )
-        systemAudio = MeetingSystemAudioCapture { captured in systemIngress.enqueue(captured) }
+        systemAudio = MeetingSystemAudioCapture { captured in
+            guard gate.acceptsAudio else { return }
+            systemIngress.enqueue(captured)
+        }
     }
 
-    var isRecording: Bool { phase.isCapturing }
-    var isPaused: Bool { phase == .paused }
+    @Published private(set) var microphoneOnly = false
+    @Published private(set) var saveError: String?
+    private var startTask: Task<Void, Never>?
+    private var handoff: Task<Void, Never>?
+    private var autosave: Task<Void, Never>?
+    private var dismissTask: Task<Void, Never>?
+    private var pauseStarted: Date?
+    private var pausedDuration: TimeInterval = 0
+    private var pendingChanges = false
+    private let gate: CaptureGate
 
-    func prepare() {
-        guard !phase.isCapturing else { return }
+    var isPaused: Bool { phase == .paused }
+    var isPreparing: Bool { if case .preparing = phase { return true }; return false }
+    var isFinishing: Bool { if case .finalizing = phase { return true }; return false }
+    var isBusy: Bool { phase.isCapturing || isPreparing || isFinishing }
+
+    var needsMicrophoneAccess: Bool {
+        AVCaptureDevice.authorizationStatus(for: .audio) != .authorized
+    }
+
+    func openAudioSettings() {
+        if needsMicrophoneAccess {
+            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone") {
+                NSWorkspace.shared.open(url)
+            }
+        } else {
+            MeetingSystemAudioCapture.openPrivacySettings()
+        }
+    }
+
+    private(set) var confirming = false
+
+    func toggle() {
+        guard !confirming else { return }
+        if isPreparing { cancelPreparation(); return }
+        if phase.isCapturing { stop(); return }
+        guard !isFinishing else { return }
+        if saveError != nil { retrySave(); return }
+
+        let upgrade = TranscriptionController.shared.isListening
+        guard upgrade || !TranscriptionController.shared.isBusy else { return }
+        let key = "yaprflow.confirmedMeetingCapture.v1"
+        if upgrade || (AppState.shared.includeMacAudio && !UserDefaults.standard.bool(forKey: key)) {
+            confirming = true
+            defer { confirming = false }
+            let alert = NSAlert()
+            alert.window.level = .floating
+            alert.messageText = upgrade ? "Add Mac audio from now on?" : "Start a meeting?"
+            alert.informativeText = upgrade
+                ? "Earlier words stay in the meeting as a note. Yaprflow will transcribe your microphone and Mac audio from now on. Nothing will be pasted."
+                : "\(AppState.shared.meetingHotkey.displayString) starts and stops meeting capture. Yaprflow transcribes the microphone and Mac audio, including other apps. Let participants know before starting. Only text is saved. Change the audio source in Settings → Privacy."
+            alert.addButton(withTitle: "Start Meeting")
+            alert.addButton(withTitle: upgrade ? "Keep Dictating" : "Cancel").keyEquivalent = "\u{1b}"
+            if !upgrade { alert.addButton(withTitle: "Microphone Only") }
+            let response = alert.runModal()
+            if response == .alertThirdButtonReturn && !upgrade {
+                AppState.shared.includeMacAudio = false
+                start(microphoneOnly: true)
+                return
+            }
+            guard response == .alertFirstButtonReturn else { return }
+            UserDefaults.standard.set(true, forKey: key)
+        }
+        start(microphoneOnly: !upgrade && !AppState.shared.includeMacAudio, fromDictation: upgrade)
+    }
+
+    /// Both the shortcut and the status menu take this path. Reserve the
+    /// session synchronously so repeated events cannot start two audio graphs.
+    func start(microphoneOnly: Bool = false, fromDictation: Bool = false) {
+        guard !isBusy, !pendingChanges else { return }
+        let dictation = TranscriptionController.shared
+        guard fromDictation ? dictation.isListening : !dictation.isBusy else { return }
+        dismissTask?.cancel()
         resetEchoPresentationState()
-        meeting = MeetingRecord(title: "New meeting")
-        phase = .idle
-        elapsed = 0
+        self.microphoneOnly = microphoneOnly
+        let now = Date()
+        meeting = MeetingRecord(title: "Meeting " + now.formatted(date: .abbreviated, time: .shortened),
+                                startedAt: now)
         #if DEBUG
         unreconciledTranscript = []
         #endif
+        pauseStarted = nil
+        pausedDuration = 0
+        clock.elapsed = 0
+        _ = NotchOverlayWindowController.shared
+        phase = .preparing("Preparing microphone…")
+        startTask = Task {
+            await startSession(fromDictation: fromDictation)
+            startTask = nil
+        }
     }
 
-    func start() {
-        guard !phase.isCapturing else { return }
-        Task { await startSession() }
+    func cancelPreparation() {
+        guard isPreparing else { return }
+        startTask?.cancel()
+        phase = .preparing("Cancelling…")
     }
 
     func togglePause() {
         switch phase {
         case .recording:
-            acceptsAudio = false
+            gate.setPaused(true)
+            AppState.shared.audioLevel = 0
+            pauseStarted = Date()
+            if let startedAt, let pauseStarted {
+                clock.elapsed = max(0, pauseStarted.timeIntervalSince(startedAt) - pausedDuration)
+            }
             phase = .paused
+            flushChanges()
         case .paused:
-            acceptsAudio = true
+            if let pauseStarted { pausedDuration += Date().timeIntervalSince(pauseStarted) }
+            self.pauseStarted = nil
+            lastAudioActivityAt = Date()
+            gate.setPaused(false)
             phase = .recording
         default:
             break
@@ -419,54 +518,86 @@ final class MeetingSessionController: ObservableObject {
     }
 
     func updateRawNotes(_ notes: String) {
+        guard phase.isCapturing else { return }
         meeting.rawNotes = notes
-        MeetingStore.shared.saveReportingError(meeting)
+        scheduleSave()
     }
 
     func updateTitle(_ title: String) {
+        guard phase.isCapturing else { return }
         meeting.title = title
-        MeetingStore.shared.saveReportingError(meeting)
+        scheduleSave()
     }
 
-    func selectTemplate(_ id: String) {
-        meeting.templateID = id
-        if let notes = meeting.generatedNotes {
-            meeting.generatedNotes = MeetingGeneratedNotesGrounder.grounded(notes, in: meeting)
-        }
-        MeetingStore.shared.saveReportingError(meeting)
-    }
-
-    func saveGeneratedNotes(_ notes: MeetingGeneratedNotes) {
-        applyGeneratedNotes(notes)
-        guard MeetingStore.shared.saveReportingError(meeting) else {
-            phase = .failed("The generated notes could not be saved.")
-            return
-        }
-        if case let .failed(message) = phase,
-           message.hasPrefix("Transcript saved, but notes could not be generated:") {
-            phase = .complete
+    private func scheduleSave() {
+        pendingChanges = true
+        autosave?.cancel()
+        autosave = Task { [weak self] in
+            do { try await Task.sleep(for: .milliseconds(450)) } catch { return }
+            self?.flushChanges()
         }
     }
 
-    private func startSession() async {
-        switch AppState.shared.status {
-        case .preparing, .listening:
-            phase = .failed("Stop the current dictation before starting Meeting Notes.")
-            return
-        default:
-            break
-        }
-        resetEchoPresentationState()
-        echoDetector.reset()
-        phase = .preparing("Requesting microphone access…")
+    func flushChanges() {
+        guard pendingChanges else { return }
+        autosave?.cancel()
+        autosave = nil
         do {
+            try MeetingStore.shared.save(meeting, notify: !isBusy)
+            pendingChanges = false
+            saveError = nil
+        } catch {
+            saveError = "Couldn’t save this meeting. " + error.localizedDescription
+        }
+    }
+
+    func retrySave() {
+        flushChanges()
+        if saveError == nil && !isBusy { showResult(.complete) }
+    }
+
+    func finishForQuit() async -> Bool {
+        if isPreparing { cancelPreparation() }
+        await startTask?.value
+        if phase.isCapturing { await stop(reason: nil) }
+        while isFinishing { try? await Task.sleep(for: .milliseconds(25)) }
+        flushChanges()
+        return !pendingChanges
+    }
+
+    func dismissResult() {
+        guard !isBusy, !pendingChanges else { return }
+        dismissTask?.cancel()
+        phase = .idle
+    }
+
+    private func showResult(_ result: MeetingSessionPhase) {
+        phase = result
+        guard result == .complete else { return }
+        dismissTask?.cancel()
+        dismissTask = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(4)) } catch { return }
+            self?.dismissResult()
+        }
+    }
+
+    private func startSession(fromDictation: Bool) async {
+        echoDetector.reset()
+        gate.setPaused(true)
+        do {
+            try Task.checkCancellation()
             try await ensureMicrophonePermission()
+            try Task.checkCancellation()
             try microphone.validateInputAvailable()
-            phase = .preparing("Requesting Screen & System Audio access…")
-            MeetingSystemAudioCapture.requestAuthorizationIfNeeded()
-            phase = .preparing("Loading meeting transcription models…")
+            if !microphoneOnly {
+                phase = .preparing("Requesting Mac audio access…")
+                MeetingSystemAudioCapture.requestAuthorizationIfNeeded()
+                try Task.checkCancellation()
+            }
+            phase = .preparing("Preparing transcription…")
             let recognizer = try await TranscriptionController.shared
                 .speechRecognizerForMeeting()
+            try Task.checkCancellation()
             let voiceDetector = await TranscriptionController.shared
                 .voiceDetectorForMeeting()
             let transcriptProcessor = AppState.shared.makeTranscriptProcessor(mode: .polished)
@@ -487,10 +618,11 @@ final class MeetingSessionController: ObservableObject {
                 )
             )
             mePipeline = pipelines.0
-            themPipeline = pipelines.1
+            themPipeline = microphoneOnly ? nil : pipelines.1
             await mePipeline?.start()
             await themPipeline?.start()
 
+            try Task.checkCancellation()
             sessionGeneration &+= 1
             let generation = sessionGeneration
             let micStream = micIngress.beginSession(generation: generation)
@@ -508,30 +640,36 @@ final class MeetingSessionController: ObservableObject {
                 }
             }
 
-            phase = .preparing("Starting Mac and microphone audio…")
-            // Accept packets before either capture source starts. The streams
-            // are already generation-scoped, so buffering setup audio cannot
-            // leak a previous meeting and prevents clipping an immediate hello.
-            acceptsAudio = true
+            phase = .preparing(microphoneOnly ? "Starting microphone…" : "Starting mic and Mac audio…")
+            if !microphoneOnly { try await systemAudio.start() }
+            try Task.checkCancellation()
             let captureStartedAt = Date()
-            try await systemAudio.start()
-            do {
-                try microphone.start(sessionGeneration: generation)
-            } catch {
-                await systemAudio.stop()
-                throw error
-            }
-
+            try microphone.start(sessionGeneration: generation)
+            gate.setPaused(false)
+            acceptsAudio = true
             meeting.startedAt = captureStartedAt
-            meeting.endedAt = nil
-            meeting.transcript = []
-            meeting.generatedNotes = nil
-            try MeetingStore.shared.save(meeting)
-            startedAt = meeting.startedAt
-            lastAudioActivityAt = meeting.startedAt
+            startedAt = captureStartedAt
+            lastAudioActivityAt = captureStartedAt
             phase = .recording
             startElapsedTimer()
+            pendingChanges = true
+            flushChanges()
+
+            // Leave the original microphone running until both new sources
+            // actually opened. A failed upgrade must leave dictation intact.
+            if fromDictation {
+                handoff = Task {
+                    let intro = await TranscriptionController.shared.finishForMeeting()
+                    if !intro.isEmpty {
+                        meeting.rawNotes = (["Before Mac audio\n" + intro, meeting.rawNotes])
+                            .filter { !$0.isEmpty }.joined(separator: "\n\n")
+                        pendingChanges = true
+                        flushChanges()
+                    }
+                }
+            }
         } catch {
+            gate.setPaused(true)
             acceptsAudio = false
             microphone.stop()
             await systemAudio.stop()
@@ -541,7 +679,11 @@ final class MeetingSessionController: ObservableObject {
             await systemTask?.value
             micTask = nil
             systemTask = nil
-            phase = .failed(Self.friendlyCaptureMessage(for: error))
+            if Task.isCancelled {
+                phase = .idle
+            } else {
+                showResult(.failed(Self.friendlyCaptureMessage(for: error)))
+            }
             mePipeline = nil
             themPipeline = nil
             TranscriptionController.shared.meetingRecognitionDidEnd()
@@ -551,7 +693,11 @@ final class MeetingSessionController: ObservableObject {
     fileprivate func stop(reason: String?) async {
         guard phase.isCapturing else { return }
         var finalizationReason = reason
-        phase = .finalizing("Finishing transcript…")
+        phase = .finalizing("Saving meeting…")
+        gate.setPaused(true)
+        AppState.shared.audioLevel = 0
+        MeetingNotesWindowController.close()
+        autosave?.cancel()
         elapsedTask?.cancel()
         microphoneSegmentCommitTask?.cancel()
         microphoneSegmentCommitTask = nil
@@ -585,68 +731,22 @@ final class MeetingSessionController: ObservableObject {
         themPipeline = nil
         TranscriptionController.shared.meetingRecognitionDidEnd()
 
-        do {
-            try MeetingStore.shared.save(meeting)
-            if meeting.transcript.isEmpty {
-                phase = .failed(finalizationReason ?? "No speech was detected in this meeting.")
-            } else {
-                #if DEBUG
-                if suppressAutomaticSummaryForSmokeTest {
-                    phase = .complete
-                } else {
-                    await generateNotes()
-                }
-                #else
-                await generateNotes()
-                #endif
-                if droppedMicrophoneAudio || droppedSystemAudio, phase == .complete {
-                    phase = .failed("Meeting saved, but audio processing fell behind and part of the transcript may be missing.")
-                }
-                if let finalizationReason, phase == .complete {
-                    phase = .failed(finalizationReason)
-                }
-            }
-        } catch {
-            phase = .failed("The meeting ended, but its notes could not be saved: \(error.localizedDescription)")
+        await handoff?.value
+        handoff = nil
+        pendingChanges = true
+        flushChanges()
+        if let saveError {
+            showResult(.failed(saveError))
+        } else if let finalizationReason {
+            showResult(.failed(finalizationReason))
+        } else if droppedMicrophoneAudio || droppedSystemAudio {
+            showResult(.failed("Meeting saved. Part of the transcript may be missing."))
+        } else if meeting.transcript.isEmpty {
+            showResult(.failed("Meeting saved. No speech detected."))
+        } else {
+            showResult(.complete)
         }
-    }
-
-    private func generateNotes() async {
-        phase = .finalizing("Generating trustworthy notes…")
-        let generatedNotes: MeetingGeneratedNotes
-        do {
-            generatedNotes = try await MeetingAIService.generateNotes(
-                for: meeting,
-                progress: { [weak self] message in self?.phase = .finalizing(message) }
-            )
-        } catch MeetingAIError.modelUnavailable {
-            // A transcript without configured AI is still a completed, useful meeting.
-            phase = MeetingStore.shared.saveReportingError(meeting)
-                ? .complete
-                : .failed("The transcript could not be saved.")
-            return
-        } catch {
-            let saved = MeetingStore.shared.saveReportingError(meeting)
-            phase = saved
-                ? .failed("Transcript saved, but notes could not be generated: \(error.localizedDescription)")
-                : .failed("The transcript could not be saved, and notes could not be generated: \(error.localizedDescription)")
-            return
-        }
-
-        applyGeneratedNotes(generatedNotes)
-        do {
-            try MeetingStore.shared.save(meeting)
-            phase = .complete
-        } catch {
-            phase = .failed("The notes were generated but could not be saved: \(error.localizedDescription)")
-        }
-    }
-
-    private func applyGeneratedNotes(_ notes: MeetingGeneratedNotes) {
-        meeting.generatedNotes = notes
-        if meeting.needsGeneratedTitle, let suggestedTitle = notes.suggestedTitle {
-            meeting.title = suggestedTitle
-        }
+        NotificationCenter.default.post(name: .yaprflowMeetingsChanged, object: meeting.id)
     }
 
     private func consumeMicrophone(_ buffer: AVAudioPCMBuffer) async {
@@ -682,6 +782,7 @@ final class MeetingSessionController: ObservableObject {
 
     private func appendTranscriptSegments(_ segments: [MeetingTranscriptSegment]) {
         guard !segments.isEmpty else { return }
+        defer { if phase.isCapturing { scheduleSave() } }
         #if DEBUG
         unreconciledTranscript.append(contentsOf: segments)
         #endif
@@ -695,8 +796,8 @@ final class MeetingSessionController: ObservableObject {
             // never flashes the system speech as Me.
             microphoneSegmentCommitTask?.cancel()
             microphoneSegmentCommitTask = nil
-            meeting.transcript = MeetingTranscriptReconciler.reconcile(
-                meeting.transcript + immediateSegments + pendingMicrophoneSegments
+            meeting.transcript = MeetingTranscriptReconciler.appending(
+                immediateSegments + pendingMicrophoneSegments, to: meeting.transcript
             )
             pendingMicrophoneSegments.removeAll()
         }
@@ -706,8 +807,8 @@ final class MeetingSessionController: ObservableObject {
             pendingMicrophoneSegments.append(contentsOf: microphoneSegments)
             schedulePendingMicrophoneCommit()
         } else {
-            meeting.transcript = MeetingTranscriptReconciler.reconcile(
-                meeting.transcript + microphoneSegments
+            meeting.transcript = MeetingTranscriptReconciler.appending(
+                microphoneSegments, to: meeting.transcript
             )
         }
     }
@@ -742,10 +843,11 @@ final class MeetingSessionController: ObservableObject {
         microphoneSegmentCommitTask?.cancel()
         microphoneSegmentCommitTask = nil
         guard !pendingMicrophoneSegments.isEmpty else { return }
-        meeting.transcript = MeetingTranscriptReconciler.reconcile(
-            meeting.transcript + pendingMicrophoneSegments
+        meeting.transcript = MeetingTranscriptReconciler.appending(
+            pendingMicrophoneSegments, to: meeting.transcript
         )
         pendingMicrophoneSegments.removeAll()
+        if phase.isCapturing { scheduleSave() }
     }
 
     private func resetEchoPresentationState() {
@@ -768,8 +870,6 @@ final class MeetingSessionController: ObservableObject {
             "sentence", "tests", "microphone", "capture",
         ])
 
-        prepare()
-        suppressAutomaticSummaryForSmokeTest = true
         start()
         for _ in 0..<1_200 {
             if phase == .recording { break }
@@ -777,7 +877,6 @@ final class MeetingSessionController: ObservableObject {
             try? await Task.sleep(for: .milliseconds(50))
         }
         guard phase == .recording else {
-            suppressAutomaticSummaryForSmokeTest = false
             return MeetingAudioSeparationSmokeTestResult(
                 succeeded: false,
                 message: "Meeting capture could not start: \(smokeTestPhaseDescription)"
@@ -791,8 +890,7 @@ final class MeetingSessionController: ObservableObject {
             try await Task.sleep(for: .seconds(2))
             guard try await Self.playSmokeTestPhrase(systemPhrase) else {
                 await stop(reason: nil)
-                suppressAutomaticSummaryForSmokeTest = false
-                _ = MeetingStore.shared.delete(meeting)
+                try? MeetingStore.shared.delete(meeting)
                 return MeetingAudioSeparationSmokeTestResult(
                     succeeded: false,
                     message: "The system-audio test phrase could not be played."
@@ -814,8 +912,7 @@ final class MeetingSessionController: ObservableObject {
             try await Task.sleep(for: .seconds(2))
         } catch {
             await stop(reason: nil)
-            suppressAutomaticSummaryForSmokeTest = false
-            _ = MeetingStore.shared.delete(meeting)
+            try? MeetingStore.shared.delete(meeting)
             return MeetingAudioSeparationSmokeTestResult(
                 succeeded: false,
                 message: "The system-audio test was interrupted: \(error.localizedDescription)"
@@ -823,7 +920,6 @@ final class MeetingSessionController: ObservableObject {
         }
 
         await stop(reason: nil)
-        suppressAutomaticSummaryForSmokeTest = false
 
         let rawMe = unreconciledTranscript
             .filter { $0.speaker == .me }
@@ -863,7 +959,7 @@ final class MeetingSessionController: ObservableObject {
         let rawMeSegments = unreconciledTranscript.filter { $0.speaker == .me }.count
         let rawThemSegments = unreconciledTranscript.filter { $0.speaker == .them }.count
         let testMeeting = meeting
-        let cleanedUp = MeetingStore.shared.delete(testMeeting)
+        let cleanedUp = (try? MeetingStore.shared.delete(testMeeting)) != nil
 
         return MeetingAudioSeparationSmokeTestResult(
             succeeded: passed && cleanedUp,
@@ -935,7 +1031,7 @@ final class MeetingSessionController: ObservableObject {
         elapsedTask = Task { @MainActor [weak self] in
             while !Task.isCancelled {
                 guard let self, let startedAt = self.startedAt else { return }
-                self.elapsed = Date().timeIntervalSince(startedAt)
+                self.clock.elapsed = max(0, (self.pauseStarted ?? Date()).timeIntervalSince(startedAt) - self.pausedDuration)
                 if self.phase == .recording,
                    let lastActivity = self.lastAudioActivityAt,
                    Date().timeIntervalSince(lastActivity) >= 15 * 60 {

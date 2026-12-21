@@ -1,6 +1,6 @@
 import Foundation
 
-struct TranscriptArchiveDocument {
+nonisolated struct TranscriptArchiveDocument: Sendable {
     let url: URL
     let recordedAt: Date
     let transcript: String
@@ -10,10 +10,6 @@ struct TranscriptArchiveDocument {
     let automaticOutput: String?
 
     static let automaticOutputMarker = "\n\n<!-- yaprflow:automatic-dictation-output -->\n\n# Polished Dictation\n\n"
-
-    var needsGeneratedMetadata: Bool {
-        generatedTitle == nil || topic == nil || generatedDescription == nil
-    }
 
     static func load(from url: URL) throws -> TranscriptArchiveDocument {
         let contents = try String(contentsOf: url, encoding: .utf8)
@@ -105,16 +101,11 @@ struct TranscriptArchiveDocument {
         return output.isEmpty ? nil : output
     }
 
-    private static let fractionalISOFormatter: ISO8601DateFormatter = {
+    private static var fractionalISOFormatter: ISO8601DateFormatter {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         return formatter
-    }()
-}
-
-struct TranscriptArchiveChange {
-    let oldURL: URL
-    let newURL: URL
+    }
 }
 
 extension Notification.Name {

@@ -1,7 +1,7 @@
 import Foundation
 import NaturalLanguage
 
-public enum MeetingSpeaker: String, Codable, CaseIterable, Sendable {
+nonisolated public enum MeetingSpeaker: String, Codable, CaseIterable, Sendable {
     case me
     case them
     case unknown
@@ -15,7 +15,7 @@ public enum MeetingSpeaker: String, Codable, CaseIterable, Sendable {
     }
 }
 
-public struct MeetingTranscriptSegment: Codable, Identifiable, Hashable, Sendable {
+nonisolated public struct MeetingTranscriptSegment: Codable, Identifiable, Hashable, Sendable {
     public let id: UUID
     public var speaker: MeetingSpeaker
     public var speakerName: String?
@@ -45,7 +45,7 @@ public struct MeetingTranscriptSegment: Codable, Identifiable, Hashable, Sendabl
     }
 }
 
-public enum MeetingTranscriptTimestamp {
+nonisolated public enum MeetingTranscriptTimestamp {
     public static func string(for interval: TimeInterval) -> String {
         let seconds = max(0, Int(interval.rounded(.down)))
         let hours = seconds / 3_600
@@ -61,21 +61,29 @@ public enum MeetingTranscriptTimestamp {
 /// Removes Mac playback that the microphone hears a second time and keeps the
 /// persisted transcript chronological. System audio is the authoritative copy
 /// when the same words occur in overlapping `Me` and `Them` segments.
-public enum MeetingTranscriptReconciler {
+nonisolated public enum MeetingTranscriptReconciler {
     public static func reconcile(_ segments: [MeetingTranscriptSegment]) -> [MeetingTranscriptSegment] {
-        var result = segments.sorted(by: isEarlier)
-        let systemSegments = result.filter { $0.speaker == .them }
+        appending(segments, to: [])
+    }
 
-        for systemSegment in systemSegments {
-            for index in result.indices where result[index].speaker == .me {
-                guard overlaps(result[index], systemSegment) else { continue }
-                result[index].text = removingSystemEcho(
-                    systemSegment.text,
-                    from: result[index].text
-                )
+    /// Previously confirmed pairs have already been checked. A late system
+    /// result can still correct a microphone result, and vice versa.
+    public static func appending(
+        _ incoming: [MeetingTranscriptSegment],
+        to confirmed: [MeetingTranscriptSegment]
+    ) -> [MeetingTranscriptSegment] {
+        guard !incoming.isEmpty else { return confirmed }
+        var result = confirmed + incoming
+        let newSystem = incoming.filter { $0.speaker == .them }.sorted(by: isEarlier)
+        let allSystem = incoming.contains { $0.speaker == .me }
+            ? (confirmed.filter { $0.speaker == .them } + newSystem).sorted(by: isEarlier)
+            : []
+        for index in result.indices where result[index].speaker == .me {
+            let candidates = index < confirmed.count ? newSystem : allSystem
+            for segment in candidates where overlaps(result[index], segment) {
+                result[index].text = removingSystemEcho(segment.text, from: result[index].text)
             }
         }
-
         return result
             .filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
             .sorted(by: isEarlier)
@@ -296,7 +304,7 @@ public enum MeetingTranscriptReconciler {
     }
 }
 
-public struct MeetingAttendee: Codable, Identifiable, Hashable, Sendable {
+nonisolated public struct MeetingAttendee: Codable, Identifiable, Hashable, Sendable {
     public let id: UUID
     public var name: String
     public var email: String?
@@ -308,7 +316,8 @@ public struct MeetingAttendee: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
-public enum MeetingInsightKind: String, Codable, CaseIterable, Sendable {
+/// Legacy fields are decoded and round-tripped so editing a 5.2 record preserves its notes.
+nonisolated public enum MeetingInsightKind: String, Codable, CaseIterable, Sendable {
     case summary
     case decision
     case actionItem
@@ -326,7 +335,7 @@ public enum MeetingInsightKind: String, Codable, CaseIterable, Sendable {
     }
 }
 
-public struct MeetingInsight: Codable, Identifiable, Hashable, Sendable {
+nonisolated public struct MeetingInsight: Codable, Identifiable, Hashable, Sendable {
     public let id: UUID
     public var kind: MeetingInsightKind
     public var text: String
@@ -351,7 +360,7 @@ public struct MeetingInsight: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
-public struct MeetingGeneratedNotes: Codable, Hashable, Sendable {
+nonisolated public struct MeetingGeneratedNotes: Codable, Hashable, Sendable {
     public var suggestedTitle: String?
     public var overview: String
     public var insights: [MeetingInsight]
@@ -377,7 +386,7 @@ public struct MeetingGeneratedNotes: Codable, Hashable, Sendable {
     }
 }
 
-public struct MeetingRecord: Codable, Identifiable, Hashable, Sendable {
+nonisolated public struct MeetingRecord: Codable, Identifiable, Hashable, Sendable {
     public static let currentVersion = 1
 
     public var version: Int
@@ -388,6 +397,7 @@ public struct MeetingRecord: Codable, Identifiable, Hashable, Sendable {
     public var attendees: [MeetingAttendee]
     public var rawNotes: String
     public var transcript: [MeetingTranscriptSegment]
+    // Keep the existing export schema readable by previous versions.
     public var templateID: String
     public var generatedNotes: MeetingGeneratedNotes?
 
@@ -400,7 +410,7 @@ public struct MeetingRecord: Codable, Identifiable, Hashable, Sendable {
         attendees: [MeetingAttendee] = [],
         rawNotes: String = "",
         transcript: [MeetingTranscriptSegment] = [],
-        templateID: String = MeetingTemplateCatalog.generalID,
+        templateID: String = "structured-brief",
         generatedNotes: MeetingGeneratedNotes? = nil
     ) {
         self.version = version
@@ -421,1053 +431,9 @@ public struct MeetingRecord: Codable, Identifiable, Hashable, Sendable {
         }.joined(separator: "\n")
     }
 
-    public var needsGeneratedTitle: Bool {
-        let normalized = title
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .lowercased()
-        return normalized.isEmpty || normalized == "new meeting" || normalized == "untitled meeting"
-    }
-
 }
 
-public struct MeetingTemplate: Codable, Identifiable, Hashable, Sendable {
-    public let id: String
-    public var name: String
-    public var systemImage: String
-    public var instructions: String
-    public var includesFollowUpDraft: Bool
-
-    public init(
-        id: String,
-        name: String,
-        systemImage: String,
-        instructions: String,
-        includesFollowUpDraft: Bool = false
-    ) {
-        self.id = id
-        self.name = name
-        self.systemImage = systemImage
-        self.instructions = instructions
-        self.includesFollowUpDraft = includesFollowUpDraft
-    }
-}
-
-public enum MeetingTemplateCatalog {
-    public static let generalID = "structured-brief"
-
-    /// Meetings and dictations intentionally share one output catalog.
-    /// The prompt is resolved when the menu is shown or generation begins so
-    /// edits made in Settings take effect without restarting the app.
-    public static var builtIns: [MeetingTemplate] {
-        LibraryPromptCatalog.itemPresets.map { preset in
-            MeetingTemplate(
-                id: preset.id,
-                name: preset.title,
-                systemImage: preset.systemImage,
-                instructions: LibraryPromptPreferences.prompt(for: preset.id),
-                includesFollowUpDraft: [
-                    LibraryPromptCatalog.salesFollowUp.id,
-                    LibraryPromptCatalog.followUpEmail.id,
-                ].contains(preset.id)
-            )
-        }
-    }
-
-    public static func template(id: String) -> MeetingTemplate {
-        let normalizedID: String
-        switch id {
-        case "project-review":
-            normalizedID = LibraryPromptCatalog.actionPlan.id
-        case "detailed-notes":
-            normalizedID = LibraryPromptCatalog.detailedNotes.id
-        case "general":
-            normalizedID = generalID
-        default:
-            normalizedID = id
-        }
-        return builtIns.first { $0.id == normalizedID } ?? builtIns[0]
-    }
-}
-
-public struct LibraryPromptPreset: Identifiable, Hashable, Sendable {
-    public let id: String
-    public let title: String
-    public let systemImage: String
-    public let prompt: String
-
-    public init(id: String, title: String, systemImage: String, prompt: String) {
-        self.id = id
-        self.title = title
-        self.systemImage = systemImage
-        self.prompt = prompt
-    }
-}
-
-public enum LibraryPromptCatalog {
-    public static let polishedDictation = LibraryPromptPreset(
-        id: "polished-dictation",
-        title: "Polished Dictation",
-        systemImage: "text.badge.checkmark",
-        prompt: """
-        Clean up this dictated text for readability.
-        Correct obvious recognition errors, punctuation, capitalization, and grammar.
-        Preserve the speaker's meaning, voice, names, numbers, and technical terms.
-        Remove only clear filler words and accidental repetitions.
-        Do not invent facts, summarize, or change the intended format.
-        Return only the polished text.
-        """
-    )
-
-    public static let structuredBrief = LibraryPromptPreset(
-        id: "structured-brief",
-        title: "General Summary",
-        systemImage: "doc.text",
-        prompt: """
-        Turn this source into a concise, trustworthy brief. Use only information in the source. Do not invent or infer missing facts, owners, dates, decisions, or intent. Preserve important names, numbers, dates, and commitments, and distinguish confirmed decisions from ideas or proposals.
-
-        Use these sections, omitting any section with no supporting information:
-        ## Overview
-        Summarize the purpose and outcome in 2–4 sentences.
-
-        ## Key points
-        Group related points and remove repetition.
-
-        ## Decisions
-        List only decisions that were explicitly made.
-
-        ## Action items
-        Format each item as: - [ ] Action — Owner: name or Not stated — Due: date or Not stated
-
-        ## Open questions
-        Capture unresolved questions, disagreements, and information still needed.
-
-        ## Important details
-        Retain exact names, figures, dates, links, constraints, and dependencies that matter later.
-        """
-    )
-
-    public static let oneToOneNotes = LibraryPromptPreset(
-        id: "one-to-one",
-        title: "1:1 Notes",
-        systemImage: "person.line.dotted.person",
-        prompt: """
-        Organize this source into useful 1:1 notes. Use only what was actually discussed and never invent feedback, intent, commitments, owners, dates, or personal context. Preserve nuance and distinguish direct feedback from suggestions or observations.
-
-        Use these sections, omitting empty sections:
-        ## Check-in and context
-        Capture meaningful updates, priorities, and changes since the last conversation.
-        ## Feedback and coaching
-        Separate feedback that was given from topics that were merely explored.
-        ## Goals and development
-        Record stated goals, growth areas, support requested, and agreed next steps.
-        ## Commitments
-        Format each item as: - [ ] Action — Owner: name or Not stated — Due: date or Not stated
-        ## Topics to revisit
-        List unresolved questions, concerns, and items for the next 1:1.
-        """
-    )
-
-    public static let interviewNotes = LibraryPromptPreset(
-        id: "interview",
-        title: "Interview Notes",
-        systemImage: "person.crop.rectangle",
-        prompt: """
-        Turn this source into evidence-based interview notes. Use only statements and examples in the source. Never invent qualifications, sentiment, scores, answers, or a hiring recommendation. Keep interviewer commentary distinct from candidate evidence.
-
-        Use these sections, omitting empty sections:
-        ## Interview context
-        State the role, stage, and interview focus only when provided.
-        ## Evidence by topic or question
-        Group concrete answers and examples under descriptive headings.
-        ## Demonstrated strengths
-        Include the supporting example for every strength.
-        ## Concerns and missing evidence
-        Separate an observed concern from an area that simply was not covered.
-        ## Candidate questions
-        Preserve questions the candidate asked and any answers given.
-        ## Recommended next step
-        Include only a recommendation explicitly stated in the source; otherwise write Not stated.
-        """
-    )
-
-    public static let researchSynthesis = LibraryPromptPreset(
-        id: "user-research",
-        title: "Research Synthesis",
-        systemImage: "quote.bubble",
-        prompt: """
-        Synthesize this source into trustworthy user-research notes. Use only observed or stated evidence and never invent user needs, frequency, severity, quotes, consensus, or product conclusions. Clearly distinguish evidence from interpretation and proposed opportunities.
-
-        Use these sections, omitting empty sections:
-        ## Participant goals and context
-        ## Current workflow
-        Describe the steps, tools, workarounds, and constraints the participant actually mentioned.
-        ## Pain points
-        Pair each pain point with its supporting behavior, example, or quotation.
-        ## Needs and requests
-        Separate explicit requests from inferred opportunities.
-        ## Notable evidence
-        Preserve short verbatim quotes only when they appear in the source; do not fabricate quotes.
-        ## Opportunities and open questions
-        Label opportunities as hypotheses and list what still needs validation.
-        """
-    )
-
-    public static let salesFollowUp = LibraryPromptPreset(
-        id: "sales",
-        title: "Sales Follow-up",
-        systemImage: "chart.line.uptrend.xyaxis",
-        prompt: """
-        Create a grounded sales-call summary and a concise follow-up draft. Use only facts in the source. Never invent a recipient, email address, stakeholder, need, budget, timeline, objection, decision, promise, or next step.
-
-        Organize the notes as follows, omitting empty sections:
-        ## Customer goals and needs
-        ## Current situation and impact
-        ## Qualification signals
-        Capture stated stakeholders, timing, budget, evaluation process, and success criteria only when provided.
-        ## Questions and objections
-        ## Decisions and next steps
-        Format actions as: - [ ] Action — Owner: name or Not stated — Due: date or Not stated
-        ## Follow-up email
-        Draft a warm, direct email with a specific subject, confirmed context, agreed next steps, and open items. Do not add a recipient or contact detail unless it appears verbatim in the source.
-        """
-    )
-
-    public static let standupUpdate = LibraryPromptPreset(
-        id: "standup",
-        title: "Standup Update",
-        systemImage: "figure.stand",
-        prompt: """
-        Turn this source into a concise standup update. Use only stated information and never invent progress, completion status, owners, dates, blockers, or priorities. Keep proposed work separate from committed work.
-
-        Use these sections, omitting empty sections:
-        ## Updates by person or workstream
-        For each person or workstream, capture completed work, work in progress, and the next stated step.
-        ## Blockers
-        List active blockers and who or what is needed to unblock them.
-        ## Dependencies and handoffs
-        ## Decisions
-        Include only decisions explicitly made.
-        ## Today’s commitments
-        Format each item as: - [ ] Action — Owner: name or Not stated — Due: date or Not stated
-        ## Parking lot
-        Capture topics deferred for a longer discussion.
-        """
-    )
-
-    public static let actionPlan = LibraryPromptPreset(
-        id: "action-plan",
-        title: "Action Plan",
-        systemImage: "checklist",
-        prompt: """
-        Convert this source into an execution-ready action plan. Use only stated information and never invent an owner, deadline, status, dependency, or priority. Merge duplicate commitments while preserving meaningful differences.
-
-        Use these sections, omitting empty sections:
-        ## Intended outcome
-        State the result the work is meant to achieve.
-
-        ## Next actions
-        Format each item as: - [ ] Action — Owner: name or Not stated — Due: date or Not stated — Status: stated status or Not stated
-        Order items by dependency, then urgency when the source makes either clear.
-
-        ## Dependencies and handoffs
-        Identify what must happen first and who is waiting on whom.
-
-        ## Risks and blockers
-        Separate confirmed blockers from possible risks.
-
-        ## Follow-ups needed
-        List missing owners, dates, approvals, or answers that must be clarified.
-        """
-    )
-
-    public static let followUpEmail = LibraryPromptPreset(
-        id: "follow-up-email",
-        title: "Follow-up Email",
-        systemImage: "envelope",
-        prompt: """
-        Draft a concise, professional follow-up email from this source. Use only facts in the source and do not invent recipients, decisions, owners, dates, or commitments. Keep the tone warm, direct, and easy to scan.
-
-        Output:
-        Subject: a specific subject line
-
-        A brief opening that states the shared context or outcome.
-
-        Decisions
-        - Only explicitly confirmed decisions.
-
-        Next steps
-        - [ ] Action — Owner: name or Not stated — Due: date or Not stated
-
-        Open items
-        - Questions, approvals, or blockers that still need resolution.
-
-        End with a short confirmation request or next checkpoint. Omit any section that the source does not support, and do not include commentary outside the email.
-        """
-    )
-
-    public static let detailedNotes = LibraryPromptPreset(
-        id: "detailed-notes",
-        title: "Detailed Notes",
-        systemImage: "list.bullet.rectangle",
-        prompt: """
-        Organize this source into detailed reference notes without losing nuance. Use only the source and do not invent facts or silently turn suggestions into decisions. Consolidate repetition, preserve dissent and uncertainty, and retain exact names, dates, numbers, constraints, examples, and terminology.
-
-        Use these sections, omitting empty sections:
-        ## Context and goals
-        ## Discussion by topic
-        Group the material under descriptive topic headings and capture the reasoning, alternatives, and tradeoffs discussed.
-        ## Decisions
-        ## Action items
-        Include owner and due date when stated; otherwise write Not stated.
-        ## Open questions and risks
-        ## Key facts and references
-
-        Prefer clear bullets, but use short paragraphs where the reasoning would be lost in a bullet.
-        """
-    )
-
-    public static let itemPresets = [
-        structuredBrief,
-        oneToOneNotes,
-        interviewNotes,
-        researchSynthesis,
-        salesFollowUp,
-        standupUpdate,
-        actionPlan,
-        followUpEmail,
-        detailedNotes,
-    ]
-    public static let dictationPresets = [polishedDictation] + itemPresets
-    public static let itemDefaultPrompt = structuredBrief.prompt
-
-    public static func itemPreset(id: String) -> LibraryPromptPreset {
-        dictationPresets.first { $0.id == id } ?? structuredBrief
-    }
-}
-
-public enum LibraryPromptPreferences {
-    private static let keyPrefix = "yaprflow.output-prompt."
-
-    public static func prompt(
-        for presetID: String,
-        defaults: UserDefaults = .standard
-    ) -> String {
-        let preset = LibraryPromptCatalog.itemPreset(id: presetID)
-        let stored = defaults.string(forKey: keyPrefix + preset.id)?
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        if let stored, !stored.isEmpty { return stored }
-        return preset.prompt
-    }
-
-    public static func setPrompt(
-        _ prompt: String,
-        for presetID: String,
-        defaults: UserDefaults = .standard
-    ) {
-        let preset = LibraryPromptCatalog.itemPreset(id: presetID)
-        let trimmed = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty || trimmed == preset.prompt {
-            defaults.removeObject(forKey: keyPrefix + preset.id)
-        } else {
-            defaults.set(trimmed, forKey: keyPrefix + preset.id)
-        }
-    }
-
-    public static func reset(
-        presetID: String,
-        defaults: UserDefaults = .standard
-    ) {
-        let preset = LibraryPromptCatalog.itemPreset(id: presetID)
-        defaults.removeObject(forKey: keyPrefix + preset.id)
-    }
-}
-
-public struct MeetingSearchHit: Identifiable, Hashable, Sendable {
-    public let meetingID: UUID
-    public let segmentID: UUID?
-    public let title: String
-    public let excerpt: String
-
-    public var id: String {
-        "\(meetingID.uuidString):\(segmentID?.uuidString ?? "meeting")"
-    }
-}
-
-public enum MeetingPromptBuilder {
-    public static func generationPrompt(for meeting: MeetingRecord, template: MeetingTemplate) -> String {
-        generationInstructions(for: meeting, template: template)
-            + "\n\n<transcript>\n"
-            + sourceTranscript(for: meeting)
-            + "\n</transcript>"
-    }
-
-    public static func generationInstructions(for meeting: MeetingRecord, template: MeetingTemplate) -> String {
-        let attendeeList = meeting.attendees.map { attendee in
-            let email = attendee.email?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            return email.isEmpty ? attendee.name : "\(attendee.name) <\(email)>"
-        }.joined(separator: ", ")
-        let followUpRule = template.includesFollowUpDraft
-            ? "Draft a follow-up body, but include a recipient or contact detail only when it appears verbatim in the source."
-            : "Set followUpEmail to an empty string. This output does not request a follow-up draft."
-        return """
-        Create trustworthy meeting notes and a specific, natural title of 3 to 8 words using the template guidance below.
-        Never invent a fact, owner, date, decision, recipient, email address, phone number, URL, or other contact detail. Do not create example or placeholder contact information.
-        Prefer the user's raw notes when they emphasize a topic. Copy contact details only when they appear verbatim in the supplied title, attendees, raw notes, or transcript.
-        Every insight must cite one or more exact transcript segment UUIDs.
-        \(followUpRule)
-
-        Template: \(template.name)
-        Guidance: \(template.instructions)
-        Meeting title: \(meeting.title)
-        Attendees: \(attendeeList.isEmpty ? "Not provided" : attendeeList)
-
-        <raw-notes>
-        \(meeting.rawNotes)
-        </raw-notes>
-
-        Return only JSON with this shape:
-        {"title":"Specific meeting title","overview":"...","insights":[{"kind":"summary|decision|actionItem|openQuestion|keyDetail","text":"...","owner":null,"dueDate":null,"citationSegmentIDs":["UUID"]}],"followUpEmail":"..."}
-        """
-    }
-
-    public static func sourceTranscript(for meeting: MeetingRecord) -> String {
-        meeting.transcript.map { segment in
-            "<segment id=\"\(segment.id.uuidString)\" time=\"\(Int(segment.startTime))\" speaker=\"\(segment.displaySpeaker)\">\(segment.text)</segment>"
-        }.joined(separator: "\n")
-    }
-
-}
-
-/// Enforces source grounding for contact details after generation. Prompt rules
-/// improve model behavior, but generated output is not trusted on its own.
-public enum MeetingGeneratedNotesGrounder {
-    public static func grounded(
-        _ notes: MeetingGeneratedNotes,
-        in meeting: MeetingRecord,
-        allowsFollowUpDraft: Bool? = nil
-    ) -> MeetingGeneratedNotes {
-        let trustedEmails = emailAddresses(in: trustedSource(for: meeting))
-        let allowsFollowUp = allowsFollowUpDraft
-            ?? MeetingTemplateCatalog.template(id: meeting.templateID).includesFollowUpDraft
-
-        let title = notes.suggestedTitle.flatMap { value -> String? in
-            containsUnsupportedEmail(in: value, trustedEmails: trustedEmails) ? nil : value
-        }
-        let overview = replacingUnsupportedEmails(
-            in: notes.overview,
-            trustedEmails: trustedEmails
-        )
-        let insights = notes.insights.compactMap { insight -> MeetingInsight? in
-            var groundedInsight = insight
-            groundedInsight.text = replacingUnsupportedEmails(
-                in: insight.text,
-                trustedEmails: trustedEmails
-            )
-            groundedInsight.owner = insight.owner.flatMap {
-                containsUnsupportedEmail(in: $0, trustedEmails: trustedEmails) ? nil : $0
-            }
-            groundedInsight.dueDate = insight.dueDate.flatMap {
-                containsUnsupportedEmail(in: $0, trustedEmails: trustedEmails) ? nil : $0
-            }
-            return groundedInsight.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                ? nil
-                : groundedInsight
-        }
-
-        let followUpEmail: String
-        if allowsFollowUp,
-           !containsUnsupportedEmail(in: notes.followUpEmail, trustedEmails: trustedEmails) {
-            followUpEmail = notes.followUpEmail
-        } else {
-            followUpEmail = ""
-        }
-
-        return MeetingGeneratedNotes(
-            suggestedTitle: title,
-            overview: overview,
-            insights: insights,
-            followUpEmail: followUpEmail,
-            generatedAt: notes.generatedAt
-        )
-    }
-
-    private static func trustedSource(for meeting: MeetingRecord) -> String {
-        var values = [meeting.title, meeting.rawNotes]
-        values.append(contentsOf: meeting.attendees.flatMap { attendee in
-            [attendee.name, attendee.email ?? ""]
-        })
-        values.append(contentsOf: meeting.transcript.flatMap { segment in
-            [segment.displaySpeaker, segment.text]
-        })
-        return values.joined(separator: "\n")
-    }
-
-    private static func containsUnsupportedEmail(
-        in text: String,
-        trustedEmails: Set<String>
-    ) -> Bool {
-        !emailAddresses(in: text).isSubset(of: trustedEmails)
-    }
-
-    private static func replacingUnsupportedEmails(
-        in text: String,
-        trustedEmails: Set<String>
-    ) -> String {
-        guard let expression = emailExpression() else { return text }
-        let range = NSRange(text.startIndex..., in: text)
-        let matches = expression.matches(in: text, range: range).reversed()
-        var result = text
-        for match in matches {
-            guard let swiftRange = Range(match.range, in: result) else { continue }
-            let email = result[swiftRange].lowercased()
-            guard !trustedEmails.contains(email) else { continue }
-            result.replaceSubrange(swiftRange, with: "contact not provided")
-        }
-        return result.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private static func emailAddresses(in text: String) -> Set<String> {
-        guard let expression = emailExpression() else { return [] }
-        let range = NSRange(text.startIndex..., in: text)
-        return Set(expression.matches(in: text, range: range).compactMap { match in
-            Range(match.range, in: text).map { text[$0].lowercased() }
-        })
-    }
-
-    private static func emailExpression() -> NSRegularExpression? {
-        try? NSRegularExpression(
-            pattern: #"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}"#,
-            options: [.caseInsensitive]
-        )
-    }
-}
-
-public enum MeetingGeneratedNotesParser {
-    private enum ParseError: Error {
-        case emptyResponse
-        case malformedStructuredResponse
-    }
-
-    private struct Payload: Decodable {
-        struct Insight: Decodable {
-            let kind: MeetingInsightKind
-            let text: String
-            let owner: String?
-            let dueDate: String?
-            let citationSegmentIDs: [UUID]
-        }
-
-        let title: String?
-        let overview: String
-        let insights: [Insight]
-        let followUpEmail: String
-    }
-
-    public static func parse(_ response: String, validSegmentIDs: Set<UUID>) throws -> MeetingGeneratedNotes {
-        let trimmed = response.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { throw ParseError.emptyResponse }
-
-        let json = extractedJSONObject(from: trimmed)
-        for candidate in jsonCandidates(from: json) {
-            if let payload = try? JSONDecoder().decode(Payload.self, from: Data(candidate.utf8)) {
-                return notes(from: payload, validSegmentIDs: validSegmentIDs)
-            }
-            if let object = try? JSONSerialization.jsonObject(with: Data(candidate.utf8)),
-               let dictionary = notesDictionary(from: object),
-               let notes = flexibleNotes(from: dictionary, validSegmentIDs: validSegmentIDs) {
-                return notes
-            }
-        }
-
-        // Some local and smaller models honor the requested sections but return
-        // Markdown instead of JSON. The content is still useful, so retain it as
-        // readable notes rather than discarding a successfully saved transcript.
-        guard !looksLikeStructuredJSON(trimmed) else {
-            throw ParseError.malformedStructuredResponse
-        }
-        return plainTextNotes(from: trimmed, validSegmentIDs: validSegmentIDs)
-    }
-
-    public static func repairingEmbeddedPayload(
-        in notes: MeetingGeneratedNotes,
-        validSegmentIDs: Set<UUID>
-    ) -> MeetingGeneratedNotes {
-        guard looksLikeStructuredJSON(notes.overview),
-              var repaired = try? parse(notes.overview, validSegmentIDs: validSegmentIDs) else {
-            return notes
-        }
-        repaired.generatedAt = notes.generatedAt
-        return repaired
-    }
-
-    private static func extractedJSONObject(from response: String) -> String {
-        let trimmed = response.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let first = trimmed.firstIndex(of: "{") else { return trimmed }
-
-        var depth = 0
-        var isInsideString = false
-        var isEscaped = false
-        for index in trimmed.indices[first...] {
-            let character = trimmed[index]
-            if isInsideString {
-                if isEscaped {
-                    isEscaped = false
-                } else if character == "\\" {
-                    isEscaped = true
-                } else if character == "\"" {
-                    isInsideString = false
-                }
-                continue
-            }
-            if character == "\"" {
-                isInsideString = true
-            } else if character == "{" {
-                depth += 1
-            } else if character == "}" {
-                depth -= 1
-                if depth == 0 {
-                    return String(trimmed[first...index])
-                }
-            }
-        }
-        return String(trimmed[first...])
-    }
-
-    private static func jsonCandidates(from json: String) -> [String] {
-        let normalizedQuotes = json
-            .replacingOccurrences(of: "“", with: "\"")
-            .replacingOccurrences(of: "”", with: "\"")
-            .replacingOccurrences(of: "‘", with: "'")
-            .replacingOccurrences(of: "’", with: "'")
-        let escapedControls = escapingControlCharactersInsideStrings(normalizedQuotes)
-        let withoutTrailingCommas = escapedControls.replacingOccurrences(
-            of: #",\s*([}\]])"#,
-            with: "$1",
-            options: .regularExpression
-        )
-
-        var candidates: [String] = []
-        var seen: Set<String> = []
-        func append(_ candidate: String) {
-            guard !candidate.isEmpty, seen.insert(candidate).inserted else { return }
-            candidates.append(candidate)
-        }
-
-        append(json)
-        append(normalizedQuotes)
-        append(escapedControls)
-        append(withoutTrailingCommas)
-        for candidate in [withoutTrailingCommas, escapedControls] {
-            repairedJSONCandidates(from: candidate).forEach(append)
-        }
-        return candidates
-    }
-
-    /// Foundation Models can stop after producing useful fields but before the
-    /// final JSON delimiters. Keep completed content by closing an unfinished
-    /// string/container, or by dropping only the final incomplete property.
-    private static func repairedJSONCandidates(from json: String) -> [String] {
-        var fragment = json.trimmingCharacters(in: .whitespacesAndNewlines)
-        if let fence = fragment.range(of: "```") {
-            fragment = String(fragment[..<fence.lowerBound])
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-        }
-        guard fragment.first == "{" || fragment.first == "[" else { return [] }
-
-        var cutPoints: [String.Index] = []
-        var isInsideString = false
-        var isEscaped = false
-        for index in fragment.indices {
-            let character = fragment[index]
-            if isInsideString {
-                if isEscaped {
-                    isEscaped = false
-                } else if character == "\\" {
-                    isEscaped = true
-                } else if character == "\"" {
-                    isInsideString = false
-                }
-                continue
-            }
-            if character == "\"" {
-                isInsideString = true
-            } else if character == "," || character == "}" || character == "]" {
-                cutPoints.append(fragment.index(after: index))
-            }
-        }
-
-        var repaired: [String] = []
-        var seen: Set<String> = []
-        let fragments = [fragment] + cutPoints.reversed().prefix(80).map { String(fragment[..<$0]) }
-        for candidate in fragments {
-            guard let balanced = balancedJSONCandidate(from: candidate),
-                  seen.insert(balanced).inserted else { continue }
-            repaired.append(balanced)
-        }
-        return repaired
-    }
-
-    private static func balancedJSONCandidate(from fragment: String) -> String? {
-        var candidate = fragment.trimmingCharacters(in: .whitespacesAndNewlines)
-        while candidate.last == "," {
-            candidate.removeLast()
-            candidate = candidate.trimmingCharacters(in: .whitespacesAndNewlines)
-        }
-        guard !candidate.isEmpty, candidate.last != ":" else { return nil }
-
-        var closers: [Character] = []
-        var isInsideString = false
-        var isEscaped = false
-        for character in candidate {
-            if isInsideString {
-                if isEscaped {
-                    isEscaped = false
-                } else if character == "\\" {
-                    isEscaped = true
-                } else if character == "\"" {
-                    isInsideString = false
-                }
-                continue
-            }
-
-            switch character {
-            case "\"": isInsideString = true
-            case "{": closers.append("}")
-            case "[": closers.append("]")
-            case "}", "]":
-                guard closers.last == character else { return nil }
-                closers.removeLast()
-            default: break
-            }
-        }
-
-        if isInsideString {
-            if isEscaped { candidate.append("\\") }
-            candidate.append("\"")
-        }
-        for closer in closers.reversed() {
-            candidate.append(closer)
-        }
-        return candidate
-    }
-
-    private static func escapingControlCharactersInsideStrings(_ json: String) -> String {
-        var result = ""
-        result.reserveCapacity(json.count)
-        var isInsideString = false
-        var isEscaped = false
-
-        for character in json {
-            if isInsideString {
-                if isEscaped {
-                    result.append(character)
-                    isEscaped = false
-                    continue
-                }
-                if character == "\\" {
-                    result.append(character)
-                    isEscaped = true
-                } else if character == "\"" {
-                    result.append(character)
-                    isInsideString = false
-                } else if character == "\n" {
-                    result.append("\\n")
-                } else if character == "\r" {
-                    result.append("\\r")
-                } else if character == "\t" {
-                    result.append("\\t")
-                } else {
-                    result.append(character)
-                }
-            } else {
-                result.append(character)
-                if character == "\"" { isInsideString = true }
-            }
-        }
-        return result
-    }
-
-    private static func looksLikeStructuredJSON(_ response: String) -> Bool {
-        let cleaned = response
-            .replacingOccurrences(of: "```json", with: "", options: .caseInsensitive)
-            .replacingOccurrences(of: "```", with: "")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        return cleaned.first == "{" || cleaned.first == "["
-    }
-
-    private static func notes(from payload: Payload, validSegmentIDs: Set<UUID>) -> MeetingGeneratedNotes {
-        MeetingGeneratedNotes(
-            suggestedTitle: payload.title,
-            overview: payload.overview,
-            insights: payload.insights.map { item in
-                MeetingInsight(
-                    kind: item.kind,
-                    text: item.text,
-                    owner: item.owner,
-                    dueDate: item.dueDate,
-                    citationSegmentIDs: item.citationSegmentIDs.filter(validSegmentIDs.contains)
-                )
-            },
-            followUpEmail: payload.followUpEmail
-        )
-    }
-
-    private static func notesDictionary(from object: Any) -> [String: Any]? {
-        if let array = object as? [Any], array.count == 1 {
-            return notesDictionary(from: array[0])
-        }
-        guard let dictionary = object as? [String: Any] else { return nil }
-        let normalized = normalizedDictionary(dictionary)
-        for key in ["meetingnotes", "generatednotes", "notes", "result"] {
-            if let nested = normalized[key] as? [String: Any] {
-                return nested
-            }
-        }
-        return dictionary
-    }
-
-    private static func flexibleNotes(
-        from dictionary: [String: Any],
-        validSegmentIDs: Set<UUID>
-    ) -> MeetingGeneratedNotes? {
-        let values = normalizedDictionary(dictionary)
-        var insights: [MeetingInsight] = []
-
-        if let items = values["insights"] as? [Any] {
-            insights.append(contentsOf: items.compactMap {
-                insight(from: $0, defaultKind: .keyDetail, validSegmentIDs: validSegmentIDs)
-            })
-        }
-
-        let groupedKinds: [(keys: [String], kind: MeetingInsightKind)] = [
-            (["keypoints", "highlights", "summarypoints"], .summary),
-            (["decisions"], .decision),
-            (["actionitems", "actions", "nextsteps", "todos", "tasks"], .actionItem),
-            (["openquestions", "questions", "unresolvedquestions"], .openQuestion),
-            (["keydetails", "details", "facts"], .keyDetail),
-        ]
-        for group in groupedKinds {
-            for key in group.keys {
-                guard let value = values[key] else { continue }
-                let items = value as? [Any] ?? [value]
-                insights.append(contentsOf: items.compactMap {
-                    insight(from: $0, defaultKind: group.kind, validSegmentIDs: validSegmentIDs)
-                })
-                break
-            }
-        }
-
-        var overview = stringValue(in: values, keys: [
-            "overview", "meetingsummary", "executivesummary", "summary",
-        ]) ?? ""
-        if overview.isEmpty {
-            overview = insights
-                .filter { $0.kind == .summary }
-                .prefix(3)
-                .map(\.text)
-                .joined(separator: " ")
-        }
-        let followUpEmail = stringValue(in: values, keys: [
-            "followupemail", "followup", "emaildraft", "email",
-        ]) ?? ""
-        let suggestedTitle = stringValue(in: values, keys: [
-            "title", "meetingtitle", "suggestedtitle",
-        ])
-
-        let notes = MeetingGeneratedNotes(
-            suggestedTitle: suggestedTitle,
-            overview: overview,
-            insights: deduplicated(insights),
-            followUpEmail: followUpEmail
-        )
-        guard !notes.overview.isEmpty || !notes.insights.isEmpty || !notes.followUpEmail.isEmpty else {
-            return nil
-        }
-        return notes
-    }
-
-    private static func insight(
-        from value: Any,
-        defaultKind: MeetingInsightKind,
-        validSegmentIDs: Set<UUID>
-    ) -> MeetingInsight? {
-        if let text = value as? String {
-            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty else { return nil }
-            return MeetingInsight(
-                kind: defaultKind,
-                text: trimmed,
-                citationSegmentIDs: citationIDs(in: trimmed, validSegmentIDs: validSegmentIDs)
-            )
-        }
-        guard let dictionary = value as? [String: Any] else { return nil }
-        let values = normalizedDictionary(dictionary)
-        guard let text = stringValue(in: values, keys: [
-            "text", "content", "description", "summary", "action", "item", "decision", "question", "detail",
-        ]), !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            return nil
-        }
-        let kind = stringValue(in: values, keys: ["kind", "type", "category"])
-            .flatMap(insightKind(from:)) ?? defaultKind
-        let citationsValue = firstValue(in: values, keys: [
-            "citationsegmentids", "segmentids", "citations", "evidence",
-        ])
-        return MeetingInsight(
-            kind: kind,
-            text: text,
-            owner: stringValue(in: values, keys: ["owner", "assignee"]),
-            dueDate: stringValue(in: values, keys: ["duedate", "deadline", "due"]),
-            citationSegmentIDs: citationIDs(
-                in: citationsValue ?? text,
-                validSegmentIDs: validSegmentIDs
-            )
-        )
-    }
-
-    private static func insightKind(from value: String) -> MeetingInsightKind? {
-        switch normalizedKey(value) {
-        case "summary", "keypoint", "keypoints", "point", "highlight", "highlights": .summary
-        case "decision", "decisions", "decided": .decision
-        case "actionitem", "actionitems", "action", "actions", "nextstep", "nextsteps", "todo", "todos", "task", "tasks": .actionItem
-        case "openquestion", "openquestions", "question", "questions", "unresolved": .openQuestion
-        case "keydetail", "keydetails", "detail", "details", "fact", "facts": .keyDetail
-        default: nil
-        }
-    }
-
-    private static func citationIDs(in value: Any, validSegmentIDs: Set<UUID>) -> [UUID] {
-        let strings: [String]
-        if let values = value as? [Any] {
-            strings = values.compactMap {
-                if let string = $0 as? String { return string }
-                return ($0 as? UUID)?.uuidString
-            }
-        } else if let string = value as? String {
-            strings = [string]
-        } else if let uuid = value as? UUID {
-            strings = [uuid.uuidString]
-        } else {
-            return []
-        }
-
-        var result: [UUID] = []
-        for string in strings {
-            let components = string.components(separatedBy: CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-")).inverted)
-            for component in components {
-                guard let id = UUID(uuidString: component),
-                      validSegmentIDs.contains(id),
-                      !result.contains(id) else { continue }
-                result.append(id)
-            }
-        }
-        return result
-    }
-
-    private static func plainTextNotes(
-        from response: String,
-        validSegmentIDs: Set<UUID>
-    ) -> MeetingGeneratedNotes {
-        let cleaned = response
-            .replacingOccurrences(of: "```json", with: "", options: .caseInsensitive)
-            .replacingOccurrences(of: "```markdown", with: "", options: .caseInsensitive)
-            .replacingOccurrences(of: "```", with: "")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !cleaned.isEmpty else {
-            return MeetingGeneratedNotes()
-        }
-
-        var overviewLines: [String] = []
-        var followUpLines: [String] = []
-        var insights: [MeetingInsight] = []
-        var activeKind: MeetingInsightKind?
-        var isFollowUp = false
-
-        for rawLine in cleaned.components(separatedBy: .newlines) {
-            let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !line.isEmpty else { continue }
-            let heading = normalizedKey(
-                line.trimmingCharacters(in: CharacterSet(charactersIn: "#*: "))
-            )
-            if heading == "summary" || heading == "overview" || heading == "executivesummary" {
-                activeKind = nil
-                isFollowUp = false
-                continue
-            }
-            if let kind = insightKind(from: heading) {
-                activeKind = kind
-                isFollowUp = false
-                continue
-            }
-            if heading == "followupemail" || heading == "followup" || heading == "emaildraft" {
-                activeKind = nil
-                isFollowUp = true
-                continue
-            }
-
-            let content = strippedListMarker(from: line)
-            if isFollowUp {
-                followUpLines.append(content)
-            } else if let activeKind {
-                insights.append(MeetingInsight(
-                    kind: activeKind,
-                    text: content,
-                    citationSegmentIDs: citationIDs(in: content, validSegmentIDs: validSegmentIDs)
-                ))
-            } else {
-                overviewLines.append(content)
-            }
-        }
-
-        let overview = overviewLines.joined(separator: "\n")
-        return MeetingGeneratedNotes(
-            overview: overview.isEmpty && insights.isEmpty ? cleaned : overview,
-            insights: deduplicated(insights),
-            followUpEmail: followUpLines.joined(separator: "\n")
-        )
-    }
-
-    private static func normalizedDictionary(_ dictionary: [String: Any]) -> [String: Any] {
-        Dictionary(uniqueKeysWithValues: dictionary.map { (normalizedKey($0.key), $0.value) })
-    }
-
-    private static func strippedListMarker(from line: String) -> String {
-        for marker in ["- ", "* ", "• "] where line.hasPrefix(marker) {
-            return String(line.dropFirst(marker.count))
-        }
-        return line.replacingOccurrences(
-            of: #"^\d+[.)]\s+"#,
-            with: "",
-            options: .regularExpression
-        )
-    }
-
-    private static func normalizedKey(_ value: String) -> String {
-        value.lowercased().filter(\.isLetter)
-    }
-
-    private static func firstValue(in values: [String: Any], keys: [String]) -> Any? {
-        keys.lazy.compactMap { values[normalizedKey($0)] }.first
-    }
-
-    private static func stringValue(in values: [String: Any], keys: [String]) -> String? {
-        guard let value = firstValue(in: values, keys: keys), !(value is NSNull) else { return nil }
-        if let string = value as? String {
-            let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
-            return trimmed.isEmpty ? nil : trimmed
-        }
-        return nil
-    }
-
-    private static func deduplicated(_ insights: [MeetingInsight]) -> [MeetingInsight] {
-        var seen: Set<String> = []
-        return insights.filter { insight in
-            let key = "\(insight.kind.rawValue):\(insight.text.lowercased())"
-            return seen.insert(key).inserted
-        }
-    }
-}
-
-public enum MeetingMarkdownRenderer {
+nonisolated public enum MeetingMarkdownRenderer {
     public static func render(_ meeting: MeetingRecord) -> String {
         var sections: [String] = [
             "# \(meeting.title)",

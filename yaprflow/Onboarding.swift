@@ -10,16 +10,12 @@ private enum OnboardingStep {
 
 struct OnboardingView: View {
     let onComplete: () -> Void
-    let onRestart: () -> Void
 
     static let size = NSSize(width: 520, height: 520)
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var step: OnboardingStep = .welcome
     @State private var micStatus: AVAuthorizationStatus = AVCaptureDevice.authorizationStatus(for: .audio)
-    @State private var screenCaptureGranted = false
-    @State private var hasRequestedScreenCapture = false
-    @State private var screenCaptureRequiresRestart = false
 
     var body: some View {
         ZStack {
@@ -103,7 +99,7 @@ struct OnboardingView: View {
                 .font(.system(size: 26, weight: .semibold))
                 .foregroundStyle(.white)
                 .padding(.top, 24)
-            Text("Only the microphone is needed for dictation.\nYou can add Mac audio for Meeting Notes later.")
+            Text("Only the microphone is needed for dictation.\nUse \(AppState.shared.meetingHotkey.displayString) to start a meeting with Mac audio.")
                 .font(.system(size: 13))
                 .foregroundStyle(Color.white.opacity(0.8))
                 .multilineTextAlignment(.center)
@@ -115,11 +111,6 @@ struct OnboardingView: View {
                     title: "Microphone",
                     detail: "Dictation and your side of meetings",
                     isGranted: micStatus == .authorized
-                )
-                permissionRow(
-                    title: "Screen & System Audio",
-                    detail: "For Meeting Notes only. Your screen is never saved.",
-                    isGranted: screenCaptureGranted
                 )
             }
             .frame(width: 390)
@@ -140,11 +131,6 @@ struct OnboardingView: View {
                     Button("Set up later", action: onComplete)
                         .buttonStyle(.link)
                         .keyboardShortcut(.cancelAction)
-                } else if !screenCaptureGranted {
-                    Button(hasRequestedScreenCapture ? "Open Screen & Audio Settings" : "Enable Mac audio for Meeting Notes") {
-                        requestMeetingAudio()
-                    }
-                    .buttonStyle(.link)
                 }
             }
             .padding(.bottom, 40)
@@ -152,9 +138,6 @@ struct OnboardingView: View {
     }
 
     private var primaryButtonTitle: String {
-        if screenCaptureRequiresRestart {
-            return "Restart Yaprflow"
-        }
         if micStatus != .authorized {
             switch micStatus {
             case .denied, .restricted: return "Open Microphone Settings"
@@ -163,14 +146,10 @@ struct OnboardingView: View {
             @unknown default: return "Open Microphone Settings"
             }
         }
-        return screenCaptureGranted ? "Finish setup" : "Continue with Dictation"
+        return "Finish setup"
     }
 
     private func handlePrimaryAction() {
-        if screenCaptureRequiresRestart {
-            onRestart()
-            return
-        }
         if micStatus != .authorized {
             switch micStatus {
             case .authorized:
@@ -188,16 +167,6 @@ struct OnboardingView: View {
         }
 
         onComplete()
-    }
-
-    private func requestMeetingAudio() {
-        if hasRequestedScreenCapture {
-            openPrivacySettings(pane: "Privacy_ScreenCapture")
-        } else {
-            hasRequestedScreenCapture = true
-            screenCaptureGranted = CGRequestScreenCaptureAccess()
-            screenCaptureRequiresRestart = screenCaptureGranted
-        }
     }
 
     private func permissionRow(title: String, detail: String, isGranted: Bool) -> some View {
@@ -227,11 +196,6 @@ struct OnboardingView: View {
 
     private func refreshPermissionStatuses() {
         micStatus = AVCaptureDevice.authorizationStatus(for: .audio)
-        let wasGranted = screenCaptureGranted
-        screenCaptureGranted = CGPreflightScreenCaptureAccess()
-        if hasRequestedScreenCapture, !wasGranted, screenCaptureGranted {
-            screenCaptureRequiresRestart = true
-        }
     }
 
     private func openPrivacySettings(pane: String) {
@@ -275,8 +239,7 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
         }
 
         let rootView = OnboardingView(
-            onComplete: { [weak self] in self?.complete() },
-            onRestart: { [weak self] in self?.restart() }
+            onComplete: { [weak self] in self?.complete() }
         )
 
         let hosting = NSHostingController(rootView: rootView)
@@ -304,21 +267,6 @@ final class OnboardingWindowController: NSObject, NSWindowDelegate {
     private func complete() {
         UserDefaults.standard.set(true, forKey: Self.defaultsKey)
         window?.close() // windowWillClose will finish the cleanup.
-    }
-
-    private func restart() {
-        complete()
-        let configuration = NSWorkspace.OpenConfiguration()
-        configuration.createsNewApplicationInstance = true
-        NSWorkspace.shared.openApplication(
-            at: Bundle.main.bundleURL,
-            configuration: configuration
-        ) { _, error in
-            guard error == nil else { return }
-            DispatchQueue.main.async {
-                NSApp.terminate(nil)
-            }
-        }
     }
 
     // MARK: - NSWindowDelegate
