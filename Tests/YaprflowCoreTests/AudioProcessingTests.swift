@@ -109,6 +109,22 @@ struct AudioProcessingTests {
         }
     }
 
+    @Test("Empty and digitally silent segments skip recognition, including 1.2–1.6 second tails",
+          arguments: [0, 1, 4_800, 16_000, 19_200, 20_800, 22_400, 24_000, 25_600, 480_000])
+    func skipSilentSegments(frameCount: Int) {
+        let samples = [Float](repeating: 0, count: frameCount)
+        #expect(!OfflineRecognitionAudio.containsSignal(samples))
+        #expect(!OfflineRecognitionAudio.containsSignal(OfflineRecognitionAudio.paddedToMinimumDuration(samples)))
+    }
+
+    @Test("A quiet sample at either boundary still reaches recognition")
+    func preserveQuietSpeech() {
+        let silence = [Float](repeating: -0.0, count: 19_200)
+        #expect(!OfflineRecognitionAudio.containsSignal(silence))
+        #expect(OfflineRecognitionAudio.containsSignal([0.000001] + silence))
+        #expect(OfflineRecognitionAudio.containsSignal(silence + [-0.000001]))
+    }
+
     @Test("Offline recognition pads brief speech to Parakeet's one-second minimum")
     func shortRecognitionPadding() {
         let short = [Float](repeating: 0.25, count: 4_800)

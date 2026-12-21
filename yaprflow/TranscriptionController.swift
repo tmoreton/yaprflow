@@ -907,7 +907,7 @@ final class TranscriptionController {
         recognizerStreamIsOpen = false
         let shouldDeduplicate = recognizerStreamHasLeadingOverlap
         recognizerStreamHasLeadingOverlap = false
-        guard !samples.isEmpty else { return }
+        guard OfflineRecognitionAudio.containsSignal(samples) else { return }
         do {
             let preparedSamples = OfflineRecognitionAudio.paddedToMinimumDuration(samples)
             let result = try await transcribeWithOneRetry(

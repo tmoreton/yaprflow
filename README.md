@@ -241,7 +241,7 @@ scripts/ios-meeting-store-smoke.sh
 The shared schemes are:
 
 - `yaprflow`: direct-download macOS build with Sparkle, bundle ID
-  `com.tmoreton.yaprflow`, version 5.3.0 (39).
+  `com.tmoreton.yaprflow`, version 5.3.1 (40).
 - `yaprflow-AppStore`: Mac App Store build without Sparkle, using the same app
   identity and version so both editions are produced from the same source.
 - `yaprflow-iOS`: iPhone/iPad, bundle ID `com.tmoreton.yaprflow.ios`, version
@@ -275,7 +275,7 @@ notarization credentials, put the Mac Aptabase app key in the ignored `.env`
 (see `.env.example`), then run:
 
 ```bash
-scripts/release.sh 5.3.0
+scripts/release.sh 5.3.1
 ```
 
 The resulting DMG stays local until you upload it to the updater store.

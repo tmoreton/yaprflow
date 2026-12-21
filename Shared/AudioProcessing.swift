@@ -440,10 +440,14 @@ nonisolated struct VoiceActivitySegmentationConfiguration: Sendable {
     }
 }
 
-/// Pads short offline recognition requests without shifting their timestamps.
-/// FluidAudio's Parakeet API rejects requests shorter than one second even
-/// though brief words are valid dictation and meeting utterances.
 nonisolated enum OfflineRecognitionAudio {
+    /// Parakeet can return words for an all-zero tail at Stop. Avoid a volume
+    /// threshold so even very quiet or brief speech still reaches the model.
+    static func containsSignal(_ samples: [Float]) -> Bool {
+        samples.contains { $0 != 0 }
+    }
+
+    /// Pad brief speech to Parakeet's one-second minimum without shifting timestamps.
     static func paddedToMinimumDuration(
         _ samples: [Float],
         sampleRate: Int = 16_000,

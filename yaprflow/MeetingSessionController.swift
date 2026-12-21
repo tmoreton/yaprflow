@@ -273,7 +273,7 @@ private final class MeetingRecognitionPipeline {
         recognizerSegmentIsOpen = false
         let hasLeadingOverlap = recognizerSegmentHasLeadingOverlap
         recognizerSegmentHasLeadingOverlap = false
-        guard !audio.isEmpty else { return nil }
+        guard OfflineRecognitionAudio.containsSignal(audio) else { return nil }
         if speaker == .me,
            echoDetector.isPlaybackOnly(audio, startingAt: start) {
             return nil
