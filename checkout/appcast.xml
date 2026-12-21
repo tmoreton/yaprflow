@@ -9,6 +9,25 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         <description>Signed updates for Yaprflow for Mac.</description>
         <language>en</language>
         <item>
+            <title>5.2.25</title>
+            <pubDate>Mon, 21 Dec 2026 20:55:12 +0000</pubDate>
+            <link>https://yaprflow.com/</link>
+            <sparkle:version>38</sparkle:version>
+            <sparkle:shortVersionString>5.2.25</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[# Yaprflow 5.2.25
+
+- Dictation and Meeting Notes use the Neural Engine on supported Macs to reduce
+  memory use and speed up transcription.
+- If the Neural Engine is unavailable or fails to prepare, Yaprflow switches
+  to the CPU and keeps using the same offline speech model.
+
+The first time you open this version, your Mac may take a few extra seconds
+to prepare the model. Your recordings stay on your Mac.
+]]></description>
+            <enclosure url="https://m3kx2mv37nzf8tbz.public.blob.vercel-storage.com/updates/5.2.25/c2c257da5e64a3321c8f/yaprflow-5.2.25-WK4sjJw6ZH0h1u25JxHigQC5F43TwQ.dmg" length="480521691" type="application/octet-stream" sparkle:edSignature="Liw5qBFxIfschDy/eDLKyF0kBRv3eaQUKOMGdWe8ZMx1rrYeCe+b+CmAMJynHGudq/2Encr1gmNcr+0HddqsDw=="/>
+        </item>
+        <item>
             <title>5.2.24</title>
             <pubDate>Thu, 17 Dec 2026 15:09:12 +0000</pubDate>
             <link>https://yaprflow.com/</link>
@@ -47,29 +66,9 @@ Speech recognition remains on-device and raw audio is not saved.
 ]]></description>
             <enclosure url="https://m3kx2mv37nzf8tbz.public.blob.vercel-storage.com/updates/5.2.23/9e9285f799c21ca90acd/yaprflow-5.2.23-L2kPxFpLd0AQ6iLl348zH2zazKUDGe.dmg" length="480460473" type="application/octet-stream" sparkle:edSignature="ni4xCkfvSAqEsPAQXvJ2LaKtGyFVDpG+BKVhTtwRby56fholfVuARi4V3Z5WM3xzEXeL2f/7BzYAiWwYHGYODQ=="/>
         </item>
-        <item>
-            <title>5.2.22</title>
-            <pubDate>Thu, 24 Sep 2026 16:35:10 +0000</pubDate>
-            <link>https://yaprflow.com/</link>
-            <sparkle:version>35</sparkle:version>
-            <sparkle:shortVersionString>5.2.22</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <description sparkle:format="markdown"><![CDATA[# Yaprflow 5.2.22
-
-- Prevents meeting capture from unnecessarily lowering the volume of other
-  people speaking on the Mac.
-- Makes repeated manual update checks safe while another update check is
-  already running.
-- Hardens audio processing, meeting-note editing, storage, and AI requests so
-  unexpected input produces a recoverable error instead of closing the app.
-
-Speech recognition remains on-device and raw audio is not saved.
-]]></description>
-            <enclosure url="https://m3kx2mv37nzf8tbz.public.blob.vercel-storage.com/updates/5.2.22/07060ab4154e77f41c92/yaprflow-5.2.22-h451wpSbRtfssvHWM0R2foRH17Drlu.dmg" length="480461883" type="application/octet-stream" sparkle:edSignature="wvx67EntgYt//pf4pOvftxsfvJscgQl/2ieok0b6FU8aN7JFO6QlN48IPRONvzehCVH+5Ny16Nu7P3hKqOBuAA=="/>
-        </item>
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: 5U5Y5XW0sub3BMsj2F1vP48Ha5PDWHAMRqJZFTeuKfaKJD5CPqYZHTkTmpr9CfhCG4lNjRgtsCnVlhCfG+luDQ==
-length: 4240
+edSignature: QyU0thpu7Imx3GBy1PegVmaUHfzfMyDMGEOXAtstlyvF/ELeQYgnbikDUZ07zmRRPg/U/TuyCWoLIWFMKBDIAQ==
+length: 4214
 -->
