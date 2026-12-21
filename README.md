@@ -202,10 +202,17 @@ uses SwiftUI and UIKit.
    automatic cloud archive titles require opt-in.
 
 The complete Parakeet ASR and Silero VAD models are bundled in both apps. On
-Mac, background preparation begins at launch, the speech recognizer stays warm
-between nearby dictations and meetings, and its Core ML allocation is released
-after five idle minutes or memory pressure. A later cold start initializes it
-again. Source builds may fetch checksum-pinned model files when absent.
+Mac, Yaprflow prepares the shared recognizer in the background at launch. It
+uses the CPU and Neural Engine when available and tests the model with one
+second of silence before recording. The first preparation can take longer
+while Core ML compiles the model. If acceleration is unavailable or preparation
+fails, Yaprflow uses the CPU with the same bundled model. An interrupted
+initialization or two consecutive loads of at least ten seconds also select
+the CPU for subsequent loads until the app or macOS is updated.
+
+Dictation and Meeting Notes share one recognizer. Yaprflow releases it after
+five idle minutes or on memory pressure while idle. A later cold start
+initializes it again. Source builds may fetch checksum-pinned model files when absent.
 At runtime, network access is used for optional cloud AI requests and enabled
 usage telemetry.
 
@@ -279,7 +286,7 @@ scripts/ios-meeting-store-smoke.sh
 The shared schemes are:
 
 - `yaprflow`: direct-download macOS build with Sparkle, bundle ID
-  `com.tmoreton.yaprflow`, version 5.2.24 (37).
+  `com.tmoreton.yaprflow`, version 5.2.25 (38).
 - `yaprflow-AppStore`: Mac App Store build without Sparkle, using the same app
   identity and version so both editions are produced from the same source.
 - `yaprflow-iOS`: iPhone/iPad, bundle ID `com.tmoreton.yaprflow.ios`, version
@@ -313,7 +320,7 @@ notarization credentials, put the Mac Aptabase app key in the ignored `.env`
 (see `.env.example`), then run:
 
 ```bash
-scripts/release.sh 5.2.24
+scripts/release.sh 5.2.25
 ```
 
 The resulting DMG stays local until you upload it to the updater store.

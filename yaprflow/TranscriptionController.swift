@@ -5,7 +5,7 @@ import FluidAudio
 import Foundation
 import OSLog
 
-private let log = Logger(subsystem: "com.tmoreton.yaprflow", category: "Transcription")
+nonisolated private let log = Logger(subsystem: "com.tmoreton.yaprflow", category: "Transcription")
 
 enum TranscriptionError: LocalizedError {
     case microphoneDenied
@@ -1047,19 +1047,21 @@ final class TranscriptionController {
         } else {
             let modelDir = try Self.bundledModelDirectory()
             log.info("Loading ASR model from \(modelDir.path, privacy: .public)")
-            task = Task(priority: .userInitiated) {
-                let configuration = MLModelConfiguration()
-                // This is the known-stable configuration for the v3 Core ML
-                // export and avoids Neural Engine compilation/cache churn.
-                configuration.computeUnits = .cpuAndGPU
-                let models = try await AsrModels.load(
-                    from: modelDir,
-                    configuration: configuration,
-                    version: .v3
+            task = Task.detached(priority: .userInitiated) {
+                let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
+                let policy = MacSpeechComputePolicy(
+                    defaults: .standard,
+                    runtime: "\(build)-\(ProcessInfo.processInfo.operatingSystemVersionString)"
                 )
-                let recognizer = AsrManager(config: .default)
-                try await recognizer.loadModels(models)
-                return recognizer
+                let hasNeuralEngine = MLModel.availableComputeDevices.contains {
+                    if case .neuralEngine = $0 { return true }
+                    return false
+                }
+                return try await policy.prepare(hasNeuralEngine: hasNeuralEngine) { units in
+                    let backend = units == .cpuAndNeuralEngine ? "CPU and Neural Engine" : "CPU"
+                    log.info("Preparing speech recognition with \(backend, privacy: .public)")
+                    return try await Self.loadBundledRecognizer(from: modelDir, units: units)
+                }
             }
             speechRecognizerLoadingTask = task
         }
@@ -1073,6 +1075,42 @@ final class TranscriptionController {
             speechRecognizerLoadingTask = nil
             throw error
         }
+    }
+
+    /// Load only the validated app resources. FluidAudio's download-capable
+    /// loader treats a compute failure as a corrupt cache and tries to replace
+    /// it. A CPU retry must use the same read-only bundle and stay offline.
+    nonisolated private static func loadBundledRecognizer(
+        from directory: URL,
+        units: MLComputeUnits
+    ) async throws -> AsrManager {
+        let configuration = MLModelConfiguration()
+        configuration.computeUnits = units
+        let cpu = MLModelConfiguration()
+        cpu.computeUnits = .cpuOnly
+        let vocabulary = try JSONDecoder().decode(
+            [Int: String].self,
+            from: Data(contentsOf: directory.appendingPathComponent("parakeet_vocab.json"))
+        )
+        func component(_ name: String, using config: MLModelConfiguration) throws -> MLModel {
+            try MLModel(contentsOf: directory.appendingPathComponent(name), configuration: config)
+        }
+        let models = try AsrModels(
+            encoder: component("Encoder.mlmodelc", using: configuration),
+            preprocessor: component("Preprocessor.mlmodelc", using: cpu),
+            decoder: component("Decoder.mlmodelc", using: configuration),
+            joint: component("JointDecision.mlmodelc", using: configuration),
+            configuration: configuration,
+            vocabulary: vocabulary,
+            version: .v3
+        )
+        let recognizer = AsrManager(config: .default)
+        try await recognizer.loadModels(models)
+        // Trigger deferred compilation and detect prediction errors before
+        // handing either dictation or a meeting the shared recognizer.
+        let silence = OfflineRecognitionAudio.paddedToMinimumDuration([])
+        _ = try await recognizer.transcribe(silence, source: .microphone)
+        return recognizer
     }
 
     private static func bundledModelDirectory() throws -> URL {

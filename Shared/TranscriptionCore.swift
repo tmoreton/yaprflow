@@ -1,4 +1,58 @@
 import Foundation
+#if os(macOS)
+import CoreML
+
+/// A first Neural Engine compilation can be slow. Two consecutive slow loads
+/// suggest that Core ML cannot reuse its cache. Also protect the next launch
+/// if the process exits during native model preparation.
+nonisolated struct MacSpeechComputePolicy {
+    private static let fallbackKey = "speech.neuralEngineFallback"
+    private static let slowLoadKey = "speech.neuralEngineSlowLoad"
+
+    let defaults: UserDefaults
+    let runtime: String
+
+    func prepare<Value>(
+        hasNeuralEngine: Bool,
+        load: (MLComputeUnits) async throws -> Value
+    ) async throws -> Value {
+        try Task.checkCancellation()
+        guard hasNeuralEngine,
+              defaults.string(forKey: Self.fallbackKey) != runtime else {
+            return try await load(.cpuOnly)
+        }
+
+        defaults.set(runtime, forKey: Self.fallbackKey)
+        let start = ContinuousClock.now
+        do {
+            let value = try await load(.cpuAndNeuralEngine)
+            recordSuccess(elapsed: start.duration(to: .now))
+            return value
+        } catch is CancellationError {
+            defaults.removeObject(forKey: Self.fallbackKey)
+            throw CancellationError()
+        } catch {
+            try Task.checkCancellation()
+            return try await load(.cpuOnly)
+        }
+    }
+
+    func recordSuccess(elapsed: Duration) {
+        // Cached loads normally take under a second. Give slower Macs ample
+        // headroom and keep the successful recognizer for this session.
+        if elapsed >= .seconds(10) {
+            if defaults.string(forKey: Self.slowLoadKey) == runtime {
+                defaults.set(runtime, forKey: Self.fallbackKey)
+                return
+            }
+            defaults.set(runtime, forKey: Self.slowLoadKey)
+        } else {
+            defaults.removeObject(forKey: Self.slowLoadKey)
+        }
+        defaults.removeObject(forKey: Self.fallbackKey)
+    }
+}
+#endif
 
 public struct BundledModelFile: Equatable, Sendable {
     public let name: String
