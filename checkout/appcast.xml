@@ -9,6 +9,19 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         <description>Signed updates for Yaprflow for Mac.</description>
         <language>en</language>
         <item>
+            <title>5.3.1</title>
+            <pubDate>Mon, 21 Dec 2026 22:34:14 +0000</pubDate>
+            <link>https://yaprflow.com/</link>
+            <sparkle:version>40</sparkle:version>
+            <sparkle:shortVersionString>5.3.1</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[# Yaprflow 5.3.1
+
+- Fixed a bug that could add “Thank you” when a dictation or meeting ended in complete silence. Yaprflow now skips silent audio while keeping quiet speech and short final words.
+]]></description>
+            <enclosure url="https://m3kx2mv37nzf8tbz.public.blob.vercel-storage.com/updates/5.3.1/9d92182f0b4aca5de9a0/yaprflow-5.3.1-tk5PZU9Ti2Bz76wPcSHDtFdBF5bLO5.dmg" length="480007203" type="application/octet-stream" sparkle:edSignature="vTmwS13GlZEb8mMRn6m8dYL2BOXmqafm3CwhWxM6S6Sw3dQ2zAqZY0oJ8JLskCd9Jv+g5amDIHPNe465jbsTAw=="/>
+        </item>
+        <item>
             <title>5.3.0</title>
             <pubDate>Mon, 21 Dec 2026 21:55:31 +0000</pubDate>
             <link>https://yaprflow.com/</link>
@@ -46,30 +59,9 @@ to prepare the model. Your recordings stay on your Mac.
 ]]></description>
             <enclosure url="https://m3kx2mv37nzf8tbz.public.blob.vercel-storage.com/updates/5.2.25/c2c257da5e64a3321c8f/yaprflow-5.2.25-WK4sjJw6ZH0h1u25JxHigQC5F43TwQ.dmg" length="480521691" type="application/octet-stream" sparkle:edSignature="Liw5qBFxIfschDy/eDLKyF0kBRv3eaQUKOMGdWe8ZMx1rrYeCe+b+CmAMJynHGudq/2Encr1gmNcr+0HddqsDw=="/>
         </item>
-        <item>
-            <title>5.2.24</title>
-            <pubDate>Thu, 17 Dec 2026 15:09:12 +0000</pubDate>
-            <link>https://yaprflow.com/</link>
-            <sparkle:version>37</sparkle:version>
-            <sparkle:shortVersionString>5.2.24</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <description sparkle:format="markdown"><![CDATA[# Yaprflow 5.2.24
-
-Yaprflow for Mac is free to download and use. If you already have the app,
-keep using it as usual. Your history and settings stay on your Mac.
-
-- See your dictation shortcut on the welcome screen.
-- Finish setup with microphone access alone. You can enable Mac audio for
-  Meeting Notes separately.
-- Navigate setup with the keyboard and hear permission status with VoiceOver.
-
-Dictation runs on your Mac. Optional external AI providers may charge for use.
-]]></description>
-            <enclosure url="https://m3kx2mv37nzf8tbz.public.blob.vercel-storage.com/updates/5.2.24/8a84665cbe7a7240ea43/yaprflow-5.2.24-GkJvDnzYug4GNxszp0qtdCWkRBTLlm.dmg" length="480470452" type="application/octet-stream" sparkle:edSignature="ZwebaRfogcgn/wQrqLHgyPvg30w8QpgzZ2fthP1wOHbe7xTZq6Yq/nv23GQ8cT1VXm4JWXkEx6UHHLhhO9kBBw=="/>
-        </item>
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: pSJ8s+xn4ntblt/ZcsACB4HKj6jWKvpVFQFO+aoGPtbdvacChaV6SXcA5kPt4rrVzmif4TA0kYCwdRWHajO/Bw==
-length: 4854
+edSignature: rabBQNpuidThVLq/VCB120xgrKhhYcFquhPfS5P3g+BTCnAsV+tA4b/8PuCrVlr+5CN9Pk5cxrCElTAXhk4OCQ==
+length: 4574
 -->
