@@ -9,6 +9,25 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
         <description>Signed updates for Yaprflow for Mac.</description>
         <language>en</language>
         <item>
+            <title>5.3.0</title>
+            <pubDate>Mon, 21 Dec 2026 21:55:31 +0000</pubDate>
+            <link>https://yaprflow.com/</link>
+            <sparkle:version>39</sparkle:version>
+            <sparkle:shortVersionString>5.3.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="markdown"><![CDATA[# Yaprflow 5.3
+
+- Press Command-M to start a meeting and press it again to save. The first time, choose whether to include Mac audio. Change either shortcut in Settings → General.
+- Dictation and meetings now share a small recording overlay. See the latest phrase, pause a meeting, or open a scratchpad for typed notes without opening the Library.
+- During dictation, press Command-M to add Mac audio after confirmation. Earlier words become an introductory note. Long dictations stay microphone-only until you choose to switch.
+- The searchable Library opens saved dictations and meetings on demand. Starting a recording no longer reads your history.
+- Yaprflow now focuses on transcription. Automatic summaries, rewrites, chat, generated titles, model selection, and API key setup have been removed. Older saved text remains readable.
+
+Command-M was previously used to open Meeting Notes. It may replace Minimize in other apps while Yaprflow is running. You can change it in Settings.
+]]></description>
+            <enclosure url="https://m3kx2mv37nzf8tbz.public.blob.vercel-storage.com/updates/5.3.0/8ff1588a199ff25d36ba/yaprflow-5.3.0-GQIQ2FyOK9I5ipOXCGU9e3bcC4zjiM.dmg" length="480006988" type="application/octet-stream" sparkle:edSignature="+nbKiy7kibaTf5aI3nuLjKodXzqRwJY36UIPHDgI6RNdqdqqitasHmPBVw3MoNSjsRxt6fiBXHwqm+eAsERXCg=="/>
+        </item>
+        <item>
             <title>5.2.25</title>
             <pubDate>Mon, 21 Dec 2026 20:55:12 +0000</pubDate>
             <link>https://yaprflow.com/</link>
@@ -48,27 +67,9 @@ Dictation runs on your Mac. Optional external AI providers may charge for use.
 ]]></description>
             <enclosure url="https://m3kx2mv37nzf8tbz.public.blob.vercel-storage.com/updates/5.2.24/8a84665cbe7a7240ea43/yaprflow-5.2.24-GkJvDnzYug4GNxszp0qtdCWkRBTLlm.dmg" length="480470452" type="application/octet-stream" sparkle:edSignature="ZwebaRfogcgn/wQrqLHgyPvg30w8QpgzZ2fthP1wOHbe7xTZq6Yq/nv23GQ8cT1VXm4JWXkEx6UHHLhhO9kBBw=="/>
         </item>
-        <item>
-            <title>5.2.23</title>
-            <pubDate>Fri, 25 Sep 2026 00:49:16 +0000</pubDate>
-            <link>https://yaprflow.com/</link>
-            <sparkle:version>36</sparkle:version>
-            <sparkle:shortVersionString>5.2.23</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-            <description sparkle:format="markdown"><![CDATA[# Yaprflow 5.2.23
-
-- Keeps Zoom and other conferencing apps at their normal microphone and
-  speaker levels while Meeting Notes is recording.
-- Preserves accurate speaker separation using Yaprflow's local playback-echo
-  detection instead of changing the shared Mac audio route.
-
-Speech recognition remains on-device and raw audio is not saved.
-]]></description>
-            <enclosure url="https://m3kx2mv37nzf8tbz.public.blob.vercel-storage.com/updates/5.2.23/9e9285f799c21ca90acd/yaprflow-5.2.23-L2kPxFpLd0AQ6iLl348zH2zazKUDGe.dmg" length="480460473" type="application/octet-stream" sparkle:edSignature="ni4xCkfvSAqEsPAQXvJ2LaKtGyFVDpG+BKVhTtwRby56fholfVuARi4V3Z5WM3xzEXeL2f/7BzYAiWwYHGYODQ=="/>
-        </item>
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: QyU0thpu7Imx3GBy1PegVmaUHfzfMyDMGEOXAtstlyvF/ELeQYgnbikDUZ07zmRRPg/U/TuyCWoLIWFMKBDIAQ==
-length: 4214
+edSignature: pSJ8s+xn4ntblt/ZcsACB4HKj6jWKvpVFQFO+aoGPtbdvacChaV6SXcA5kPt4rrVzmif4TA0kYCwdRWHajO/Bw==
+length: 4854
 -->
